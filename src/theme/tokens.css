@@ -1,0 +1,124 @@
+/*
+ * 色・文字の大きさ・押せる所の大きさは、このファイルだけで決める。
+ * 画面の部品はここの変数（var(--...)）だけを使う。
+ * 配色は Journal（試作の palette="journal"）。DADS に合わせ、押せる所は 48px 以上。
+ */
+:root {
+  /* 色（Journal） */
+  --c-bg: #fbeed0;
+  --c-surface: #fdfaf2;
+  --c-text: #1f2937;
+  --c-sub: #4b5563;
+  --c-line: #e6d4a8;
+  --c-strong: #8f7a5a;
+  --c-side: #f3e3bd;
+  --c-accent: #7c5236;      /* 茶 */
+  --c-accent-text: #fdfaf2;
+  --c-link: #7c5236;
+  --c-point: #9a4f04;       /* 橙 */
+  --c-hi: #9a4f04;
+  --c-hi-text: #fdfaf2;
+  --c-ok-bg: #e3efe0;
+  --c-ok-text: #1f5c3a;
+  --c-warn-bg: #f6e2bb;
+  --c-danger: #a8261c;
+  --c-danger-strong: #a8261c;
+  --c-track: #ecdcb4;
+  --c-bar: #7c5236;
+  --c-done-bg: #f5ead0;
+  --c-icon: #451a03;
+  --c-icon-on: #7c5236;
+  --c-switch-off: #8a8170;
+  --c-sun: #a8261c;
+  --c-sat: #1d4f9a;
+  --c-badge-new: #a8261c;
+  --c-toast-bg: #1f5c3a;
+  --c-x: #000000;
+  --c-discord: #4752c4;
+  --c-on-dark: #ffffff;
+  --c-cross-a: #c9a77c;
+  --c-rank-1: #e8b04b;
+  --c-rank-2: #d9d2c2;
+  --c-rank-3: #d9a77a;
+  --c-rank-fg: #1f2937;
+  --c-scrim: rgba(30, 20, 10, 0.55);
+  --c-scrim-light: rgba(30, 20, 10, 0.35);
+  --c-focus-1: #ffd43d;
+  --c-focus-2: #000000;
+  --paper-glow-1: rgba(255, 255, 255, 0.55);
+  --paper-glow-2: rgba(140, 90, 30, 0.08);
+
+  /* ヘッダーとサイドの色（Journal ではほかの色と同じ） */
+  --c-hdr-bg: var(--c-surface);
+  --c-hdr-fg: var(--c-text);
+  --c-hdr-sub: var(--c-link);
+  --c-hdr-point: var(--c-point);
+  --c-hdr-track: var(--c-track);
+  --c-hdr-bar: var(--c-accent);
+  --c-hdr-line: var(--c-line);
+  --c-hdr-btn-on: var(--c-bg);
+  --c-side-fg: var(--c-text);
+  --c-side-sub: var(--c-link);
+  --c-side-on: var(--c-accent);
+  --c-side-on-text: var(--c-accent-text);
+
+  /* 文字（本文は 15px。DADS の 15〜16px） */
+  --font: 'Noto Sans JP', sans-serif;
+  --fs-xs: 12px;
+  --fs-sm: 13px;
+  --fs-md: 14px;
+  --fs-body: 15px;
+  --fs-input: 16px;
+  --fs-lg: 17px;
+  --fs-xl: 18px;
+  --fs-title: 19px;
+  --fs-2xl: 20px;
+  --fs-3xl: 22px;
+  --fs-4xl: 24px;
+  --fs-kpi: 26px;
+  --fs-num: 28px;
+  --lh-body: 1.7;
+  --ls-body: 0.03em;
+
+  /* 押せる所の大きさ（DADS：48px 以上） */
+  --tap-min: 48px;
+  --tap-lg: 52px;
+
+  /* 形 */
+  --r-card: 14px;
+  --r-panel: 16px;
+  --r-dialog: 20px;
+  --r-pill: 999px;
+  --hdr-h: 64px;
+  --side-w: 248px;
+}
+
+/* ダークモード（設定で切り替え） */
+:root[data-theme='dark'] {
+  --c-bg: #231c15;
+  --c-surface: #2d241b;
+  --c-text: #f5ead2;
+  --c-sub: #cdbfa5;
+  --c-line: #4a3b2b;
+  --c-strong: #a08c70;
+  --c-side: #2a2119;
+  --c-accent: #d9a777;
+  --c-accent-text: #231c15;
+  --c-link: #e0b48a;
+  --c-point: #f0a35a;
+  --c-hi: #f0a35a;
+  --c-hi-text: #231c15;
+  --c-ok-bg: #1d3a2a;
+  --c-ok-text: #9be0b4;
+  --c-warn-bg: #3a2e12;
+  --c-danger: #ff9a8f;
+  --c-track: #3b2f22;
+  --c-bar: #d9a777;
+  --c-done-bg: #2a2119;
+  --c-icon: #f5ead2;
+  --c-icon-on: #e0b48a;
+  --c-sun: #ff9a8f;
+  --c-sat: #9db8ff;
+  --paper-glow-1: rgba(255, 255, 255, 0.03);
+  --paper-glow-2: rgba(140, 90, 30, 0.10);
+}

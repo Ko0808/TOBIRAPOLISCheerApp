@@ -1,0 +1,84 @@
+// マイページ（ゲストのときはログインの案内）。
+import { useApp } from '../state/AppContext';
+import { POINT_NAME } from '../logic/constants';
+import { fmt } from '../logic/format';
+import { mockUser } from '../data';
+import { Icon } from '../components/Icon';
+
+export function Avatar({ big }: { big?: boolean }) {
+  const { st } = useApp();
+  if (st.avatar) return <img src={st.avatar} alt="" className="avatar" />;
+  const initial = (st.name || '?').trim().charAt(0) || '?';
+  return <span aria-hidden="true" className="avatar-initial" style={big ? { fontSize: 'var(--fs-4xl)' } : undefined}>{initial}</span>;
+}
+
+export function MypageScreen() {
+  const { st, act, list, reward } = useApp();
+  if (!st.logged) {
+    return (
+      <div className="panel stack g14" style={{ maxWidth: 520, padding: 24 }}>
+        <h2 style={{ fontSize: 'var(--fs-title)', fontWeight: 700, letterSpacing: '0.06em' }}>ゲストで見ています</h2>
+        <p className="t-sub">ミッションやランキングはログインしなくても見られます。ログインすると、チャレンジして{POINT_NAME}をためられます。</p>
+        <button type="button" className="btn btn-lg btn-primary" style={{ letterSpacing: '0.08em' }} onClick={act.goLogin}>ログイン・新規登録</button>
+      </div>
+    );
+  }
+  const vals = [...mockUser.chart.values, st.todayGain];
+  const maxC = Math.max(1, ...vals);
+  const days = mockUser.chart.days;
+  return (
+    <div className="mypage-wrap">
+      <div className="mypage-left">
+        <div className="row g14">
+          <Avatar />
+          <div className="grow">
+            <div className="t-bold" style={{ fontSize: 'var(--fs-xl)', letterSpacing: '0.04em' }}>{st.name}</div>
+            <div className="t-sm t-sub">{st.via}でログイン中{st.admin ? '（運営）' : ''}</div>
+          </div>
+          <button type="button" className="btn btn-outline" style={{ padding: '0 14px' }} onClick={() => act.go('account')}>アカウント管理</button>
+        </div>
+        <div className="grid-3">
+          <div className="card stat"><span className="t-sm t-sub">累計</span><span className="stat-num">{fmt(st.pt)}</span></div>
+          <div className="card stat"><span className="t-sm t-sub">達成</span><span className="stat-num">{list.achCount}</span></div>
+          <div className="card stat"><span className="t-sm t-sub">未達成</span><span className="stat-num">{list.notCount}</span></div>
+        </div>
+        <button type="button" className="tile-btn" style={{ minHeight: 'var(--tap-lg)', padding: '0 16px', gap: 12, borderRadius: 'var(--r-card)' }} onClick={() => act.go('rewards')}>
+          <Icon name="gift" color="var(--c-icon-on)" />
+          <span className="grow t-bold">報酬</span>
+          <span className="t-sm t-sub t-nowrap">{reward.nextLineShort}</span>
+          <span aria-hidden="true">›</span>
+        </button>
+        {st.admin && (
+          <div className="grid-2">
+            <button type="button" className="btn btn-outline-accent" style={{ borderRadius: 'var(--r-card)' }} onClick={() => act.go('data')}>データを見る（運営）</button>
+            <button type="button" className="btn btn-outline-accent" style={{ borderRadius: 'var(--r-card)' }} onClick={() => act.go('admin')}>管理画面（運営）</button>
+          </div>
+        )}
+        <section className="card stack g6 pad">
+          <h2 className="h-card">{POINT_NAME}の推移（この7日）</h2>
+          <div className="chart" role="img" aria-label={'この7日の' + POINT_NAME + '　' + vals.map((v, i) => days[i] + ' ' + v).join('、')}>
+            {vals.map((v, i) => (
+              <div key={days[i]} className="chart-col">
+                <span className="t-xs t-bold">{fmt(v)}</span>
+                <div className={'chart-bar' + (i === 6 ? ' today' : '')} style={{ height: Math.max(3, Math.round((v / maxC) * 56)) }} />
+                <span className="t-xs t-sub">{days[i]}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
+      <section className="card history">
+        <h2 className="h-card">達成の履歴</h2>
+        <div className="noscroll" tabIndex={0} aria-label="達成の履歴（スクロールできます）" style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
+          {st.history.map((h, i) => (
+            <div key={i} className="history-row">
+              <span className="t-sub">{h.t}</span>
+              <span>{h.title}</span>
+              <span className="t-bold t-point t-nowrap">+{h.pt}</span>
+            </div>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}

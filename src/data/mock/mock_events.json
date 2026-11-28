@@ -1,0 +1,18 @@
+{
+  "_note": "仮のデータ。2026年11月の予定。today は試作の「今日」（11/14）。本番では公開カレンダーから受け取る。",
+  "year": 2026,
+  "month": 11,
+  "daysInMonth": 30,
+  "firstWeekday": 0,
+  "today": 14,
+  "events": [
+    { "d": 4, "time": "22:00〜", "title": "もくもく会", "place": "DiscordのVC", "mid": "j_moku" },
+    { "d": 11, "time": "22:00〜", "title": "もくもく会", "place": "DiscordのVC", "mid": "j_moku" },
+    { "d": 15, "time": "21:00〜", "title": "TOBIRAPOLIS 定例イベント（仮）", "place": "Cluster", "mid": "j_ev" },
+    { "d": 18, "time": "22:00〜", "title": "もくもく会", "place": "DiscordのVC", "mid": "j_moku" },
+    { "d": 21, "time": "21:00〜", "title": "YouTube Live（仮）", "place": "YouTube", "mid": "j_live" },
+    { "d": 25, "time": "22:00〜", "title": "もくもく会", "place": "DiscordのVC", "mid": "j_moku" },
+    { "d": 29, "time": "21:00〜", "title": "ワールド見学ツアー（仮）", "place": "Cluster", "mid": "j_ev" },
+    { "d": 30, "time": "23:59まで", "title": "今週の注目ミッションの締め切り", "place": "応援アプリ", "mid": "" }
+  ]
+}

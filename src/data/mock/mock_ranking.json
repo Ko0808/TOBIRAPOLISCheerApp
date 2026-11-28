@@ -1,0 +1,30 @@
+{
+  "_note": "仮のデータ。名前も数字も仮。filler は試作と同じ式で残りの人数を作るための決まり（本番では使わない）。me は「あなた」の基準値。",
+  "people": {
+    "month": [
+      { "name": "メンバーA（仮）", "style": "手伝い", "pt": 3420, "count": 21 },
+      { "name": "メンバーB（仮）", "style": "イベント参加", "pt": 2180, "count": 34 },
+      { "name": "メンバーC（仮）", "style": "ファンアート", "pt": 1960, "count": 12 },
+      { "name": "メンバーD（仮）", "style": "応援", "pt": 1205.5, "count": 58 }
+    ],
+    "all": [
+      { "name": "メンバーB（仮）", "style": "イベント参加", "pt": 15640, "count": 210 },
+      { "name": "メンバーA（仮）", "style": "手伝い", "pt": 12300, "count": 96 },
+      { "name": "メンバーF（仮）", "style": "感想と意見", "pt": 9870, "count": 133 },
+      { "name": "メンバーC（仮）", "style": "ファンアート", "pt": 8412, "count": 75 }
+    ]
+  },
+  "filler": {
+    "count": 26,
+    "startNumber": 10,
+    "styles": ["応援", "イベント参加", "感想と意見", "ファンアート", "手伝い"],
+    "base": { "month": 1100, "all": 7600 },
+    "decay": 0.86,
+    "ptPerCount": 60
+  },
+  "me": {
+    "month": { "pt": 340, "count": 6 },
+    "all": { "pt": 3986.5, "count": 41 }
+  },
+  "missionMultiplier": { "month": 0.3, "all": 1 }
+}
