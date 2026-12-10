@@ -1,6 +1,6 @@
 // ランキングと報酬の計算。仮のデータ（mock_ranking.json / mock_rewards.json）を使う。
 import type { AppState, Mission } from '../types';
-import { mockRanking, mockRewards } from '../data';
+import { mockRanking, mockRewards, mockUser } from '../data';
 import { fmt } from './format';
 
 export interface RankRow { name: string; style: string; v: number; n: number; me: boolean }
@@ -49,4 +49,24 @@ export function rewardLines(pt: number) {
     lineW: next ? Math.round(((pt - prevAt) / (next.at - prevAt)) * 100) + '%' : '100%',
     barW: Math.min(100, (pt / mockRewards.goal) * 100).toFixed(1) + '%',
   };
+}
+
+export interface TitleView { id: string; name: string; how: string; got: boolean; progText: string; w: string }
+
+/** 称号。達成の数（ジャンル別）とお礼の数と累計から計算する。取れていない物も並べる（灰色で出す） */
+export function titleList(all: Mission[], st: AppState): { list: TitleView[]; current: TitleView | null } {
+  const base = mockUser.achieved as Record<string, number>;
+  const catCount: Record<string, number> = { ...base };
+  if (st.logged) {
+    all.forEach((m) => { catCount[m.cat] = (catCount[m.cat] || 0) + (st.count[m.id] || 0); });
+  }
+  const thanks = mockUser.thanks; // 自分宛てに届いたお礼（仮）。管理画面での承認はほかの人宛てなので数えない
+  const list = mockRewards.titles.map((t) => {
+    const have = !st.logged ? 0 : t.type === 'pt' ? st.pt : t.type === 'thanks' ? thanks : catCount[t.cat || ''] || 0;
+    const got = have >= t.need;
+    const progText = got ? '取得済み' : t.type === 'pt' ? 'あと ' + fmt(t.need - have) : Math.floor(have) + ' / ' + t.need;
+    return { id: t.id, name: t.name, how: t.how, got, progText, w: Math.round(Math.min(1, have / t.need) * 100) + '%' };
+  });
+  const gotList = list.filter((t) => t.got);
+  return { list, current: gotList.length ? gotList[gotList.length - 1] : null };
 }

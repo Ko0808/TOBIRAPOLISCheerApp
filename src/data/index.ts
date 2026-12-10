@@ -8,6 +8,7 @@ import rewardsJson from './mock/mock_rewards.json';
 import noticesJson from './mock/mock_notices.json';
 import userJson from './mock/mock_user.json';
 import statsJson from './mock/mock_stats.json';
+import adminJson from './mock/mock_admin.json';
 
 export const mockMissions = missionsJson.missions as Mission[];
 export const mockEvents = eventsJson;
@@ -16,3 +17,6 @@ export const mockRewards = rewardsJson;
 export const mockNotices = noticesJson;
 export const mockUser = userJson;
 export const mockStats = statsJson;
+
+/** 管理画面のデモ用（本番は admin_stats() と admin_participants() の結果） */
+export const mockAdmin = adminJson;

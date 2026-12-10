@@ -1,0 +1,37 @@
+{
+  "_note": "仮のデータ。管理画面のデモ用。本番では admin_stats() と admin_participants() の結果に差しかえる（技術仕様書）。入口は A＝イベントのページ、B＝X、C＝YouTube、D＝Discord（案、MTGで確定）。",
+  "summary": { "opened": 312, "anon": 248, "google": 64, "achievements": 187, "thanks": 9, "week": "12/3〜12/9" },
+  "entries": [
+    { "ref": "A", "label": "イベントのページ", "opened": 96, "google": 24 },
+    { "ref": "B", "label": "X", "opened": 118, "google": 19 },
+    { "ref": "C", "label": "YouTube", "opened": 61, "google": 12 },
+    { "ref": "D", "label": "Discord", "opened": 29, "google": 9 },
+    { "ref": "", "label": "入口なし（直接）", "opened": 8, "google": 0 }
+  ],
+  "depth": [
+    { "label": "開いただけ", "n": 248 },
+    { "label": "応援まで", "n": 31 },
+    { "label": "参加まで", "n": 22 },
+    { "label": "制作・手伝いまで", "n": 11 }
+  ],
+  "participants": [
+    { "id": "p01", "name": "メンバーA（仮）", "google": true, "ref": "A", "ach": 24, "depth": "制作", "title": "まちのつくり手", "contact": true, "want": "イラスト、イベント運営", "last": "12/9" },
+    { "id": "p02", "name": "メンバーB（仮）", "google": true, "ref": "B", "ach": 18, "depth": "制作", "title": "よく通る声", "contact": true, "want": "動画", "last": "12/9" },
+    { "id": "p03", "name": "メンバーC（仮）", "google": true, "ref": "C", "ach": 12, "depth": "参加", "title": "いつもの顔", "contact": false, "want": "見る専門", "last": "12/8" },
+    { "id": "p04", "name": "メンバーD（仮）", "google": true, "ref": "D", "ach": 9, "depth": "制作", "title": "扉をひらいた人", "contact": true, "want": "3D・ワールド", "last": "12/8" },
+    { "id": "p05", "name": "メンバーE（仮）", "google": true, "ref": "A", "ach": 7, "depth": "参加", "title": "扉をひらいた人", "contact": true, "want": "音楽", "last": "12/7" },
+    { "id": "p06", "name": "メンバーF（仮）", "google": true, "ref": "B", "ach": 5, "depth": "応援", "title": "扉をひらいた人", "contact": false, "want": "", "last": "12/7" },
+    { "id": "p07", "name": "メンバーG（仮）", "google": true, "ref": "B", "ach": 3, "depth": "応援", "title": "", "contact": false, "want": "ゲーム", "last": "12/6" },
+    { "id": "p08", "name": "メンバーH（仮）", "google": true, "ref": "C", "ach": 2, "depth": "応援", "title": "", "contact": true, "want": "", "last": "12/5" },
+    { "id": "p09", "name": "仮ID 7f3a", "google": false, "ref": "B", "ach": 0, "depth": "開いただけ", "title": "", "contact": false, "want": "", "last": "12/9" },
+    { "id": "p10", "name": "仮ID 2c91", "google": false, "ref": "A", "ach": 0, "depth": "開いただけ", "title": "", "contact": false, "want": "", "last": "12/9" },
+    { "id": "p11", "name": "仮ID b04e", "google": false, "ref": "C", "ach": 0, "depth": "開いただけ", "title": "", "contact": false, "want": "", "last": "12/8" },
+    { "id": "p12", "name": "仮ID e5d7", "google": false, "ref": "", "ach": 0, "depth": "開いただけ", "title": "", "contact": false, "want": "", "last": "12/6" }
+  ],
+  "approvals": [
+    { "id": "m1", "name": "メンバーB（仮）", "mission": "依頼板の依頼を手伝う", "text": "ゆくくるの告知画像を手伝った", "at": "12/9 21:10" },
+    { "id": "m2", "name": "メンバーD（仮）", "mission": "依頼板の依頼を手伝う", "text": "ワールドの案内板を作った", "at": "12/8 23:40" },
+    { "id": "m3", "name": "メンバーA（仮）", "mission": "ファンアートを描く", "text": "第10回イベントの告知用イラスト", "at": "12/8 19:05" }
+  ],
+  "thanksTemplate": "あなたの手伝いを運営が確かめました。ありがとうございます！"
+}

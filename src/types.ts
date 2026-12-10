@@ -69,7 +69,10 @@ export type View =
   | 'home' | 'missions' | 'detail' | 'events' | 'ranking' | 'rankAll' | 'mypage'
   | 'account' | 'settings' | 'notices' | 'admin' | 'data' | 'rewards' | 'login' | 'contact';
 
-export type NavKey = 'home' | 'missions' | 'events' | 'ranking' | 'mypage';
+export type NavKey = 'home' | 'missions' | 'events' | 'ranking' | 'mypage' | 'admin';
+export type AdminTab = 'overview' | 'people' | 'thanks' | 'codes';
+export type PeopleFilter = 'all' | 'google' | 'anon';
+/** 連携の種類。ログインに使うのは Google だけ（X はミッションの確認用の連携、Discord は提出後） */
 export type LoginVia = 'X' | 'Google' | 'Discord';
 export type Filter = 'all' | 'limit' | MissionCat;
 export type SortKey = 'recommend' | 'pt' | 'popular' | 'new';
@@ -127,4 +130,9 @@ export interface AppState {
   readAll: boolean;
   extraNotice: boolean;
   history: HistoryItem[];
+  /** PC の左のメニューを細くたたんでいるか */
+  sideMin: boolean;
+  adminTab: AdminTab;
+  pFilter: PeopleFilter;
+  pQuery: string;
 }

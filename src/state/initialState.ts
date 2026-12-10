@@ -1,9 +1,15 @@
 import type { AppState } from '../types';
 import { mockUser } from '../data';
 
+/** 左のメニューをたたんだかは、次に開いたときも同じにする */
+export const SIDE_MIN_KEY = 'tobira.sideMin';
+function readSideMin(): boolean {
+  try { return typeof localStorage !== 'undefined' && localStorage.getItem(SIDE_MIN_KEY) === '1'; } catch { return false; }
+}
+
 export function initialState(): AppState {
   return {
-    logged: false, admin: false, via: 'X', view: 'home', back: 'missions', after: 'home', pendingId: null,
+    logged: false, admin: false, via: 'Google', view: 'home', back: 'missions', after: 'home', pendingId: null,
     mtab: 'main', span: 'month', rtab: 'member', rkind: 'pt', filter: 'all', sort: 'recommend',
     sel: null, count: {}, stage: {}, pt: mockUser.pt, todayGain: 0,
     code: '', url: '', op: '', order: '', yen: '', opCount: mockUser.opCount, toast: '',
@@ -13,5 +19,6 @@ export function initialState(): AppState {
     confirmId: null, skipCheck: false, delOpen: false, tut: -1, survey: false, genres: {}, wheres: {}, approved: {}, issued: '',
     readAll: false, extraNotice: false,
     history: mockUser.history.map((h) => ({ ...h })),
+    sideMin: readSideMin(), adminTab: 'overview', pFilter: 'all', pQuery: '',
   };
 }

@@ -1,11 +1,20 @@
 {
-  "_note": "仮のデータ。報酬の節目（案A）。中身も数字も仮。",
+  "_note": "仮のデータ。報酬の節目（案A）と称号の案。中身も数字も仮。TOBIRA NEKO は12-10に外した。称号は達成の数と深さから画面で計算する（表は作らない）。",
   "lines": [
     { "at": 1000, "title": "Tobiratory Journalのスタンプがもらえる（仮）", "note": "Journalに集めて残せるスタンプです。" },
-    { "at": 5000, "title": "称号がもらえる（名前は検討中）", "note": "節目ごとに称号が変わる案です。" },
+    { "at": 5000, "title": "称号「TOBIRAPOLISの常連」がもらえる", "note": "マイページとランキングで名前の横に出せます。" },
     { "at": 10000, "title": "Clusterのアイテムがもらえる（仮）", "note": "イベントで使えるアクセサリーなど。" },
     { "at": 15000, "title": "企画部の見学に参加できる（仮）", "note": "TOBIRAPOLISの企画の場をのぞけます。" },
-    { "at": 20000, "title": "TOBIRA NEKOを贈る候補に入る", "note": "目安の線です。贈るかは運営が決めます。" }
+    { "at": 20000, "title": "称号「扉の守り手」がもらえる", "note": "いちばん上の節目です。" }
   ],
-  "goal": 20000
+  "goal": 20000,
+  "titles": [
+    { "id": "t_open", "name": "扉をひらいた人", "how": "はじめの一歩を1つ達成する", "type": "cat", "cat": "start", "need": 1 },
+    { "id": "t_voice", "name": "よく通る声", "how": "声を届けるを10回達成する", "type": "cat", "cat": "voice", "need": 10 },
+    { "id": "t_face", "name": "いつもの顔", "how": "参加するを3回達成する", "type": "cat", "cat": "join", "need": 3 },
+    { "id": "t_make", "name": "まちのつくり手", "how": "作る・手伝うを1回達成する", "type": "cat", "cat": "make", "need": 1 },
+    { "id": "t_thanks", "name": "たよりにされる人", "how": "お礼を3回受け取る", "type": "thanks", "need": 3 },
+    { "id": "t_regular", "name": "TOBIRAPOLISの常連", "how": "累計5,000に届く", "type": "pt", "need": 5000 },
+    { "id": "t_guard", "name": "扉の守り手", "how": "累計20,000に届く", "type": "pt", "need": 20000 }
+  ]
 }
