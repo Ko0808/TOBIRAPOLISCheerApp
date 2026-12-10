@@ -1,5 +1,5 @@
 // ミッション一覧（「ミッション」と「デイリー」のタブ）。PC では右に詳細が並ぶ。
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { useApp } from '../state/AppContext';
 import { TILE_DEFS } from '../logic/constants';
 import type { Filter, SortKey } from '../types';
@@ -13,11 +13,32 @@ function GenreTiles() {
   // マウスでも横にドラッグして動かせるようにする（試作と同じ）
   const drag = useRef<{ x: number; sl: number; moved: boolean } | null>(null);
   const moved = useRef(false);
+  // マウスのホイール（中ボタンのころころ）で左右に動かす。
+  // React の onWheel は止められない（passive）ので、直に addEventListener する。
+  // 端まで行ったら止めずに、ページの縦のスクロールへ渡す。
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      if (d === 0 || el.scrollWidth <= el.clientWidth) return;
+      const atStart = el.scrollLeft <= 0;
+      const atEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 1;
+      if ((d < 0 && atStart) || (d > 0 && atEnd)) return;
+      e.preventDefault();
+      const step = e.deltaMode === 1 ? d * 40 : d; // 行で来たときは px に直す
+      el.scrollBy({ left: step, behavior: 'auto' });
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, []);
   return (
     <div
+      ref={box}
       className="tiles"
       role="radiogroup"
-      aria-label="ジャンル（横にドラッグかスワイプで動かせます）"
+      aria-label="ジャンル（ホイール、横へのドラッグ、スワイプで動かせます）"
       style={{ cursor: 'grab', userSelect: 'none' }}
       onPointerDown={(e) => { if (e.pointerType === 'touch') return; drag.current = { x: e.clientX, sl: e.currentTarget.scrollLeft, moved: false }; moved.current = false; }}
       onPointerMove={(e) => {
@@ -93,10 +114,8 @@ export function MissionsScreen() {
           )}
         </div>
       )}
+      {/* 説明は選んだときだけ右に出す。選んでいないときは場所を取らず、一覧が横いっぱいに広がる */}
       {showDetail && sel && <MissionDetail m={sel} />}
-      {wide && st.view === 'missions' && !sel && (
-        <div className="detail-empty">ミッションの「くわしく」を押すと、ここに説明が出ます。</div>
-      )}
     </div>
   );
 }

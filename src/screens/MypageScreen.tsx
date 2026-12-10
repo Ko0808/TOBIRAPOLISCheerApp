@@ -2,7 +2,8 @@
 import { useApp } from '../state/AppContext';
 import { POINT_NAME } from '../logic/constants';
 import { fmt } from '../logic/format';
-import { mockUser } from '../data';
+import { mockMissions, mockUser } from '../data';
+import { titleList } from '../logic/ranking';
 import { Icon } from '../components/Icon';
 
 export function Avatar({ big }: { big?: boolean }) {
@@ -23,6 +24,7 @@ export function MypageScreen() {
       </div>
     );
   }
+  const title = titleList(mockMissions, st).current;
   const vals = [...mockUser.chart.values, st.todayGain];
   const maxC = Math.max(1, ...vals);
   const days = mockUser.chart.days;
@@ -33,7 +35,8 @@ export function MypageScreen() {
           <Avatar />
           <div className="grow">
             <div className="t-bold" style={{ fontSize: 'var(--fs-xl)', letterSpacing: '0.04em' }}>{st.name}</div>
-            <div className="t-sm t-sub">{st.via}でログイン中{st.admin ? '（運営）' : ''}</div>
+            <div className="t-sm t-sub">{st.via}でログイン中{st.admin ? '（管理者）' : ''}</div>
+            {title && <div className="t-sm t-bold t-link">称号　{title.name}</div>}
           </div>
           <button type="button" className="btn btn-outline" style={{ padding: '0 14px' }} onClick={() => act.go('account')}>アカウント管理</button>
         </div>
@@ -48,12 +51,6 @@ export function MypageScreen() {
           <span className="t-sm t-sub t-nowrap">{reward.nextLineShort}</span>
           <span aria-hidden="true">›</span>
         </button>
-        {st.admin && (
-          <div className="grid-2">
-            <button type="button" className="btn btn-outline-accent" style={{ borderRadius: 'var(--r-card)' }} onClick={() => act.go('data')}>データを見る（運営）</button>
-            <button type="button" className="btn btn-outline-accent" style={{ borderRadius: 'var(--r-card)' }} onClick={() => act.go('admin')}>管理画面（運営）</button>
-          </div>
-        )}
         <section className="card stack g6 pad">
           <h2 className="h-card">{POINT_NAME}の推移（この7日）</h2>
           <div className="chart" role="img" aria-label={'この7日の' + POINT_NAME + '　' + vals.map((v, i) => days[i] + ' ' + v).join('、')}>

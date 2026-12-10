@@ -5,7 +5,7 @@ import { mockMissions } from '../data';
 import { POINT_NAME } from '../logic/constants';
 import { fmt, nowLabel } from '../logic/format';
 import { decorate, startProgress } from '../logic/missions';
-import { initialState } from './initialState';
+import { initialState, SIDE_MIN_KEY } from './initialState';
 
 type Get = () => AppState;
 type Set = (patch: Partial<AppState>) => void;
@@ -90,7 +90,7 @@ export function createActions(get: Get, set: Set, isWide: () => boolean) {
       u.toast = 'ログインしました。続けてチャレンジできます';
     } else {
       u.view = s.after && s.after !== 'login' ? s.after : 'home';
-      u.toast = admin ? '運営アカウントでログインしました（デモ）。マイページに運営の入口があります' : 'ログインしました';
+      u.toast = admin ? '管理者としてログインしました（デモ）。メニューのマイページの下に「管理」が増えています' : 'ログインしました';
     }
     u.pendingId = null;
     set(u);
@@ -106,7 +106,7 @@ export function createActions(get: Get, set: Set, isWide: () => boolean) {
     navPick: (k: NavKey) => set({ view: k, toast: '', drawer: false, sel: k === 'missions' ? null : get().sel }),
     goLogin: () => set({ view: 'login', after: get().view === 'login' ? 'home' : get().view, pendingId: null, drawer: false }),
     loginBack: () => { const a = get().after; set({ view: a && a !== 'login' ? a : 'home', pendingId: null }); },
-    logout: () => set({ logged: false, admin: false, view: 'home', drawer: false, toast: 'ログアウトしました。ゲストで見ています' }),
+    logout: () => set({ logged: false, admin: false, adminTab: 'overview', view: 'home', drawer: false, toast: 'ログアウトしました。ゲストで見ています' }),
     drawerLogin: () => set({ view: 'login', after: get().view, drawer: false }),
     toast: (t: string) => set({ drawer: false, toast: t }),
     toggleDrawer: () => set({ drawer: !get().drawer }),
@@ -144,7 +144,12 @@ export function createActions(get: Get, set: Set, isWide: () => boolean) {
     saveName: () => { const v = (get().nameDraft || '').trim(); if (v) set({ name: v, toast: '表示名を「' + v + '」に変えました' }); },
     pickAvatar: (f: File | undefined) => { if (f) { try { set({ avatar: URL.createObjectURL(f), toast: 'アイコンを変えました' }); } catch { /* 失敗しても続ける */ } } },
     doDelete: () => set(initialState()),
-    approve: (id: string) => set({ approved: { ...get().approved, [id]: true } }),
+    approve: (id: string) => set({ approved: { ...get().approved, [id]: true }, toast: '承認しました。本人に定型のお礼の通知が届きます（デモ）' }),
+    toggleSide: () => {
+      const v = !get().sideMin;
+      try { localStorage.setItem(SIDE_MIN_KEY, v ? '1' : '0'); } catch { /* 残せなくても続ける */ }
+      set({ sideMin: v });
+    },
     issueCode: () => set({ issued: 'TOBIRA-' + (1000 + Math.floor(Math.random() * 9000)) }),
     postNotice: () => set({ extraNotice: true, readAll: false, toast: 'お知らせを出しました' }),
   };

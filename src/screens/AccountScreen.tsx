@@ -4,7 +4,8 @@ import type { LoginVia } from '../types';
 import { BackButton } from '../components/parts';
 import { Avatar } from './MypageScreen';
 
-const LINKS: LoginVia[] = ['X', 'Google', 'Discord'];
+// ログインは Google だけ。X はXのミッションを確かめるための連携として残す（Discord の連携は提出後）
+const LINKS: LoginVia[] = ['Google', 'X'];
 
 export function AccountScreen() {
   const { st, act } = useApp();
@@ -40,7 +41,7 @@ export function AccountScreen() {
       </section>
       <section className="card stack g6 pad-l">
         <h2 className="t-bold" style={{ fontSize: 'var(--fs-body)' }}>アカウント連携</h2>
-        <span className="t-sm t-sub">どれでもログインできます。Xのミッションには、Xの連携が必要です。YouTubeの登録とコメントは、Googleの連携で確かめます。</span>
+        <span className="t-sm t-sub">ログインには Google アカウントを使います。Xのミッションには、Xの連携が必要です（Xではログインしません）。YouTubeの登録とコメントは、Googleで確かめます。</span>
         {LINKS.map((n) => {
           const isLogin = st.logged && st.via === n;
           const on = isLogin || !!st.linked[n];

@@ -19,9 +19,12 @@ export const NAV_DEFS: { key: NavKey; label: string; icon: string }[] = [
   { key: 'mypage', label: 'マイページ', icon: 'user' },
 ];
 
+/** 管理者のときだけ、マイページの下（スマホは右端）に足すタブ */
+export const ADMIN_NAV: { key: NavKey; label: string; icon: string } = { key: 'admin', label: '管理', icon: 'shield' };
+
 /** 下のタブのどれを光らせるか */
 export const NAV_OF_VIEW: Partial<Record<View, NavKey>> = {
-  detail: 'missions', account: 'mypage', rankAll: 'ranking', rewards: 'mypage', login: 'mypage', admin: 'mypage', data: 'mypage',
+  detail: 'missions', account: 'mypage', rankAll: 'ranking', rewards: 'mypage', login: 'mypage', admin: 'admin', data: 'admin',
 };
 
 export const PAGE_TITLES: Record<View, string> = {

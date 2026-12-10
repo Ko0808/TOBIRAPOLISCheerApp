@@ -13,7 +13,7 @@ export function DataScreen() {
   const crossMax = Math.max(...cross.map((r) => r.n));
   return (
     <div className="stack g14">
-      <BackButton onClick={() => act.go('mypage')}>マイページ</BackButton>
+      <BackButton onClick={() => act.go('admin')}>管理画面</BackButton>
       <p className="t-md t-sub">どこから来た人が、どんな関わり方をしているかを自動で集める画面です。アンケートに答えなくても数に入ります。数字は仮の値です。</p>
       <div className="grid-kpi">
         {S.kpis.map((k) => (
