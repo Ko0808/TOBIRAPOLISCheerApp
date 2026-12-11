@@ -81,9 +81,16 @@ export type Span = 'month' | 'all';
 export interface HistoryItem { t: string; title: string; pt: string }
 
 export interface AppState {
+  connected: boolean;
+  authReady: boolean;
+  accountId: string | null;
+  accountEmail: string;
+  pointsStatus: 'loading' | 'ready' | 'error';
+  codePending: boolean;
+  codeError: string;
   logged: boolean;
   admin: boolean;
-  via: LoginVia;
+  via: LoginVia | 'メール';
   view: View;
   back: View;
   after: View;

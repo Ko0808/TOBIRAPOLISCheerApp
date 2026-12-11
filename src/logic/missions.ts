@@ -2,6 +2,9 @@
 import type { AppState, Mission, MissionView } from '../types';
 import { CAT_LABELS } from './constants';
 import { fmt } from './format';
+import { supabase } from '../supabase/client';
+
+export const EVENT_CODE_MISSION_ID = 'j_ev';
 
 /** Xの投稿画面のURLを組み立てる（xPostText がある物だけ） */
 export function missionUrl(m: Mission): string {
@@ -25,7 +28,8 @@ export function decorate(m: Mission, st: AppState, startClear: boolean): Mission
   const locked = logged && m.cat === 'make' && !startClear;
   const needX = logged && m.kind === 'xcount' && !st.linked.X && st.via !== 'X';
   const started = !full && !locked && sg !== '';
-  const idle = !full && !locked && sg === '';
+  const available = !st.connected || (supabase ? ['j_ev', 'j_live', 'j_moku', 'v_q'].includes(m.id) : m.id === EVENT_CODE_MISSION_ID);
+  const idle = available && !full && !locked && sg === '';
   const url = missionUrl(m);
   const rate = m.rate || 0;
   const k = m.kind;
@@ -46,9 +50,9 @@ export function decorate(m: Mission, st: AppState, startClear: boolean): Mission
     needX: needX && !full,
     needLogin: !logged,
     isNewShown: !!m.isNew && !st.seen[m.id],
-    hasPeriod: !!m.period,
+    hasPeriod: !!m.period && !(st.connected && available),
     showChallenge: idle,
-    challengeLabel: !logged ? 'ログインしてチャレンジ' : needX ? 'Xを連携してからチャレンジ' : url ? 'チャレンジ（' + m.site + 'を開く）' : 'チャレンジ',
+    challengeLabel: !logged ? 'ログインしてチャレンジ' : st.connected ? 'コードを入力する' : needX ? 'Xを連携してからチャレンジ' : url ? 'チャレンジ（' + m.site + 'を開く）' : 'チャレンジ',
     needCheck: started && (k === 'check' || k === 'xcount'),
     needCode: started && k === 'code',
     needUrl: started && k === 'url',
@@ -61,7 +65,7 @@ export function decorate(m: Mission, st: AppState, startClear: boolean): Mission
       : m.site + 'で済ませたら押してください。',
     nextLabel: k === 'code' ? 'コードを入れる' : k === 'url' ? 'URLを送る' : k === 'approve' ? '承認待ち' : k === 'xcount' ? 'Xと照合' : k === 'text' ? '書いて送る' : k === 'buy' ? '購入を送る' : '確かめる',
     fullText: daily ? '今日はここまで達成。明日また挑戦できます' : m.monthly ? '今月は達成しました。来月また送れます' : '達成しました',
-    statusText: !logged ? 'ログインで挑戦' : locked ? '未開放' : full ? '達成' : started ? 'チャレンジ中' : needX ? 'X連携が必要' : '未達成',
+    statusText: !available ? '準備中' : !logged ? 'ログインで挑戦' : locked ? '未開放' : full ? '達成' : started ? 'チャレンジ中' : needX ? 'X連携が必要' : '未達成',
     statusTone: full ? 'ok' : started || needX ? 'point' : 'sub',
     isDoneCard: full && !daily,
     countText: daily ? '今日 ' + cnt + '/' + m.limit + '回' : '',

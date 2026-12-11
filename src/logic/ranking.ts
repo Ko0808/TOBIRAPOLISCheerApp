@@ -16,7 +16,7 @@ export function memberRanking(st: AppState) {
   let myAch = 0;
   Object.values(st.count).forEach((c) => { myAch += c; });
   const base = R.me[st.span];
-  if (st.logged) rows.push({ name: st.name + '（あなた）', style: 'いろいろ', v: base.pt + (st.pt - mockRanking.me.all.pt), n: base.count + myAch, me: true });
+  if (st.logged && !st.connected) rows.push({ name: st.name + '（あなた）', style: 'いろいろ', v: base.pt + (st.pt - mockRanking.me.all.pt), n: base.count + myAch, me: true });
   const key = st.rkind === 'pt' ? 'v' : 'n';
   rows.sort((a, b) => b[key] - a[key]);
   const val = (r: RankRow) => (st.rkind === 'pt' ? fmt(r.v) : r.n + '回');

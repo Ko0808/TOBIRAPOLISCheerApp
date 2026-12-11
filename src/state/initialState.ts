@@ -7,18 +7,20 @@ function readSideMin(): boolean {
   try { return typeof localStorage !== 'undefined' && localStorage.getItem(SIDE_MIN_KEY) === '1'; } catch { return false; }
 }
 
-export function initialState(): AppState {
+export function initialState(connected = false): AppState {
   return {
+    connected, authReady: !connected, accountId: null, accountEmail: '',
+    pointsStatus: connected ? 'loading' : 'ready', codePending: false, codeError: '',
     logged: false, admin: false, via: 'Google', view: 'home', back: 'missions', after: 'home', pendingId: null,
     mtab: 'main', span: 'month', rtab: 'member', rkind: 'pt', filter: 'all', sort: 'recommend',
-    sel: null, count: {}, stage: {}, pt: mockUser.pt, todayGain: 0,
-    code: '', url: '', op: '', order: '', yen: '', opCount: mockUser.opCount, toast: '',
-    name: mockUser.name, nameDraft: mockUser.name, birth: '', avatar: '',
+    sel: null, count: {}, stage: {}, pt: connected ? 0 : mockUser.pt, todayGain: 0,
+    code: '', url: '', op: '', order: '', yen: '', opCount: connected ? 0 : mockUser.opCount, toast: '',
+    name: connected ? '' : mockUser.name, nameDraft: connected ? '' : mockUser.name, birth: '', avatar: '',
     linked: { X: false, Google: false, Discord: false },
     dark: false, notify: true, confirmOn: true, startMin: false, seen: {}, drawer: false, day: 0,
     confirmId: null, skipCheck: false, delOpen: false, tut: -1, survey: false, genres: {}, wheres: {}, approved: {}, issued: '',
     readAll: false, extraNotice: false,
-    history: mockUser.history.map((h) => ({ ...h })),
+    history: connected ? [] : mockUser.history.map((h) => ({ ...h })),
     sideMin: readSideMin(), adminTab: 'overview', pFilter: 'all', pQuery: '',
   };
 }

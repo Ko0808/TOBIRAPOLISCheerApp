@@ -4,9 +4,11 @@ import { POINT_NAME } from '../logic/constants';
 import type { MissionView } from '../types';
 import { Bar } from '../components/parts';
 import { MissionReport } from './MissionReport';
+import { EVENT_CODE_MISSION_ID } from '../logic/missions';
 
 export function MissionDetail({ m }: { m: MissionView }) {
-  const { act, wide } = useApp();
+  const { act, st, wide } = useApp();
+  const available = !st.connected || m.id === EVENT_CODE_MISSION_ID;
   return (
     <section aria-label="ミッションの詳細" className="detail">
       <div className="row g8">
@@ -29,14 +31,15 @@ export function MissionDetail({ m }: { m: MissionView }) {
         <dt>回数</dt><dd>{m.limitText}</dd>
         <dt>みんなの達成</dt><dd>{m.nText}</dd>
       </dl>
-      {m.needLogin && <div className="dashed">ゲストでも見られます。チャレンジするとログイン画面に進みます。</div>}
-      {m.needX && (
+      {m.needLogin && available && <div className="dashed">ゲストでも見られます。チャレンジするとログイン画面に進みます。</div>}
+      {!available && <div className="dashed">このミッションは準備中です。</div>}
+      {m.needX && available && (
         <div className="stack g8" style={{ border: '1.5px solid var(--c-accent)', borderRadius: 12, padding: '10px 14px' }}>
           <span className="t-md">Xのミッションは、Xの連携が必要です。</span>
           <button type="button" className="btn btn-x" onClick={() => act.go('account')}>アカウント管理でXを連携する</button>
         </div>
       )}
-      {m.locked && <div className="dashed">はじめの一歩をすべて達成すると挑戦できます</div>}
+      {m.locked && available && <div className="dashed">はじめの一歩をすべて達成すると挑戦できます</div>}
       {m.showChallenge && (
         <button type="button" className="btn btn-lg btn-primary" style={{ letterSpacing: '0.06em' }} onClick={() => act.challenge(m.id)}>{m.challengeLabel}</button>
       )}

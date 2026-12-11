@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>フィーエるんるん ｜ データベース設計レビュー</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#e7eeef;color:#18354a;font:14px/1.65 "Yu Gothic Medium","Meiryo",sans-serif}
+main{max-width:210mm;margin:auto}section{background:white;padding:13mm 15mm 17mm;margin:18px 0;position:relative;min-height:297mm;box-shadow:0 3px 12px #2343}
+header,footer{display:flex;justify-content:space-between;align-items:center;font:600 11px/1.5 Arial,"Meiryo",sans-serif;letter-spacing:.08em;color:#48717b}
+header{border-top:4px solid #0b8275;padding-top:10px;margin-bottom:27px}footer{position:absolute;bottom:10mm;left:15mm;right:15mm;border-top:1px solid #ccdcdf;padding-top:8px}
+h1,h2,h3,p{margin:0}h1,h2{font-size:27px;letter-spacing:.01em;line-height:1.45;margin-bottom:12px}h1{font-size:31px}
+h3{font-size:17px;margin:20px 0 7px;color:#086d65}p+p{margin-top:7px}small,.note{font-size:12px;color:#456071}b,strong{font-weight:700}a{color:#076e67;text-underline-offset:3px}
+code,.key{font:600 .94em/1.5 Consolas,monospace;overflow-wrap:anywhere;color:#16526c}table{border-collapse:collapse;font-size:13px;width:100%;margin:8px 0;line-height:1.6}
+td,th{padding:8px 9px;text-align:left;border-bottom:1px solid #d4e1e3;vertical-align:top}th{color:#355666;background:#edf3f5}td:first-child{font-weight:bold}tbody tr:last-child td{border-bottom:1px solid #bed2d8}
+.box,.warn,.dark{padding:14px 17px;margin:14px 0;background:#e4f5ef;border-left:4px solid #158373}.warn{background:#fff3e3;border-color:#d4822d;color:#6e420c}.dark{background:#153a50;color:white;border:0}.dark b{color:#94efda}.dark code{color:#dcf8f3}
+.lead{font-size:15px;line-height:1.75}.tight td{padding:6px 8px}.num{color:#09766a;margin-right:7px;font:700 16px Arial}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.grid>div{border-top:2px solid #a3cfc7;padding-top:9px}.grid b{display:block;margin-bottom:4px}
+.diagram{margin:15px 0;padding:12px 8px;background:#f3f7f8}.diagram svg{width:100%;display:block}.diagram text{font:13px "Meiryo",sans-serif;fill:#214157}.diagram .id{font:700 15px Consolas,monospace}.diagram .rel{font-size:12px;fill:#396376}
+.steps{list-style:none;padding:0;counter-reset:item;margin:10px 0}.steps li{padding:0 0 11px 36px;position:relative}.steps li:before{counter-increment:item;content:counter(item);color:white;background:#10796d;position:absolute;left:0;top:1px;width:24px;height:24px;border-radius:50%;font:bold 13px/24px Arial;text-align:center}
+@page{size:A4;margin:0}@media print{body{background:white;print-color-adjust:exact;-webkit-print-color-adjust:exact}section{height:296.8mm;min-height:0;margin:0;box-shadow:none;break-after:page}section:last-child{break-after:auto}}
+@media screen and (max-width:690px){section{padding:20px 14px;min-height:0;margin:8px 0}footer{position:static;margin-top:24px}h1,h2{font-size:23px}.grid{grid-template-columns:1fr}.diagram{overflow:auto}.diagram svg{min-width:600px}td,th{padding:6px 4px;overflow-wrap:anywhere}header,footer{font-size:10px}}
+</style>
+<main>
+<section>
+<header><span>フィーエるんるん　 /　BACKEND</span><span>2026.12.11　 /　設計レビュー</span></header>
+<h1>Supabase を継続し、<br>ポイントを付ける単位を明確にする</h1>
+<p class="lead">4つのミッションを各1回だけ試す用途には、今の設計が合っています。提出版に必要な管理者権限・集計・お礼は未実装です。定期開催に進む前に、ミッションと開催回を分けます。</p>
+<div class="dark"><b>判断の例　｜　水曜のもくもく会</b><br>今週参加した人が来週も参加すると、コードを変えても現在のDBは「受取済み」と判定します。開催回に対して1回と決めれば、今週の再送は0点、来週の参加は100点になります。</div>
+<h3>残す設計</h3>
+<p>Supabase Auth の利用者IDを共通キーにし、アプリの表に認証情報を複製しません。コードは非公開の <code>private.codes</code> に置き、付与点はDB関数が決定します。達成時の点数を履歴に保存するので、後から配点を変更しても過去の点数は変わりません。本人の履歴だけを返す行単位のアクセス制御（RLS）と、一意制約による二重付与防止も維持します。</p>
+<h3>実装の優先順位</h3>
+<table><thead><tr><th style="width:22%">時期</th><th style="width:34%">確認できたこと</th><th>対応案</th></tr></thead><tbody>
+<tr><td>一般公開前</td><td>非匿名なら加点対象。コード試行と訪問記録にアプリ独自の制限がない。</td><td>Google連携をDBで確認。特権関数を分離し、試行制限と匿名認証の乱用対策を設ける。</td></tr>
+<tr><td>仕様書の提出版</td><td>アプリ用の表は仕様の7つに対して5つ。管理・集計は仮データ。</td><td>管理者名簿、お礼、プロフィール項目、関わりの深さを追加。管理者専用の関数と画面を接続。</td></tr>
+<tr><td>2回目の開催前</td><td>達成は利用者とミッションの組で通算1回。画面も回数を1に固定。</td><td>開催回に一意制約を移し、画面は今の開催回の状態と累計を分けて取得。</td></tr>
+<tr><td>機能追加時</td><td>小数点、日次上限、購入、承認を一律の整数・1回制では扱えない。</td><td>対象の機能から順に、点数の単位、期間、重複判定を設計。交換や取消が必要になったら増減台帳を追加。</td></tr>
+</tbody></table>
+<p><b>ログインの順番も要確認。</b> 仕様案はコード入力後にGoogle連携、現行画面はログイン後にコード入力です。後者なら認証をまたいでコードを保存せずに済みます。提出時の実演手順もそろえます。</p>
+<p class="note">対象は12月10日版の技術仕様書（下書き）、ローカルの初期SQLとReact実装です。実環境のテーブル、適用履歴、設定、負荷は未確認です。日次ミッション・購入などは画面例から見た拡張候補です。</p>
+<footer><span>判断と優先順位</span><span>01　/　05</span></footer>
+</section>
+<section>
+<header><span>フィーエるんるん　 /　DATA MODEL</span><span>継続開催時の提案</span></header>
+<h2>ミッション・開催回・配布コードを分ける</h2>
+<p>ミッションは「何をするか」、開催回は「いつの分か」、コードは「どの回に参加したかを確かめる手段」です。コードを再発行しても開催回を変えなければ、二重に加点されません。</p>
+<div class="diagram">
+<svg viewBox="0 0 660 340" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="ミッションに複数の開催回があり、開催回ごとにコードと達成が複数ある。利用者と開催回の組を一意にする。">
+<g fill="#fff" stroke="#b5cbd1" stroke-width="1.4">
+<rect x="9" y="12" width="176" height="91" rx="7"/><rect x="236" y="12" width="188" height="91" rx="7" stroke="#098578" fill="#dff5ed"/>
+<rect x="475" y="12" width="176" height="91" rx="7" fill="#fff3e1" stroke="#d59b53"/>
+<rect x="9" y="200" width="176" height="96" rx="7"/><rect x="236" y="177" width="188" height="141" rx="7" stroke="#098578" fill="#dff5ed"/>
+<rect x="475" y="200" width="176" height="96" rx="7"/>
+</g>
+<g fill="none" stroke="#7196a2" stroke-width="1.6"><path d="M185 60H236 M424 60H475 M330 103V177 M185 248H236 M424 248H475"/><path stroke-dasharray="5 4" d="M565 103V144H398V177"/></g>
+<g text-anchor="middle">
+<text class="id" x="97" y="37">missions</text><text x="97" y="60">ミッションの種類</text><text x="97" y="83">id · title · depth</text>
+<text class="id" x="330" y="37">mission_runs</text><text x="330" y="60">開催回・受付期間</text><text x="330" y="83">id · mission_id · pt</text>
+<text class="id" x="563" y="37">private.codes</text><text x="563" y="60">照合用のコード</text><text x="563" y="83">id · run_id · valid_until</text>
+<text class="id" x="97" y="228">auth.users</text><text x="97" y="252">Supabaseの利用者</text><text x="97" y="275">id · is_anonymous</text>
+<text class="id" x="330" y="204">achievements</text><text x="330" y="227">確定した達成・付与点</text><text x="330" y="250">user_id · run_id</text><text x="330" y="272">pt · achieved_at · code_id</text><text x="330" y="298" style="font-weight:bold;fill:#096d61">利用者 × 開催回で一意</text>
+<text class="id" x="563" y="222">thanks</text><text x="563" y="244">承認に対するお礼</text><text x="563" y="265">achievement_id</text><text x="563" y="283">created_by</text>
+<g class="rel"><text x="210" y="49">1 対 多</text><text x="449" y="49">1 対 多</text><text x="210" y="236">1 対 多</text><text x="449" y="236" style="font-size:10px">1 : 0..1</text><text x="297" y="144">1 対 多</text><text x="489" y="135">使用時のみ参照</text></g>
+</g></svg>
+<p class="note" style="text-align:center">主要な関係のみ表示。緑は付与の判定に使う表、橙は照合専用。コード1つを複数人が使う想定です。</p></div>
+<h3>同じ人が3回送った場合</h3>
+<table class="tight"><thead><tr><th>操作</th><th>ミッション</th><th>開催回</th><th>コード</th><th>現行</th><th>提案</th></tr></thead><tbody>
+<tr><td>初参加</td><td>j_moku</td><td>第1回</td><td>A</td><td>+100</td><td>+100</td></tr>
+<tr><td>同じ回で再入力</td><td>j_moku</td><td>第1回</td><td>B（再発行）</td><td>0</td><td>0</td></tr>
+<tr><td>翌週に参加</td><td>j_moku</td><td>第2回</td><td>C</td><td>0</td><td><strong>+100</strong></td></tr>
+</tbody></table>
+<h3>DBで守るルール</h3>
+<p>開催回に <code>starts_at &lt; ends_at</code> と配点を持たせ、サーバー時刻で受付とコードの両方の期限を確認します。開始を含み、終了は含めません。達成には <code>UNIQUE(user_id, run_id)</code> を設定し、同時送信も1件にします。ミッションIDは開催回から取得します。</p>
+<p>使用したコードの文字列は履歴にコピーしません。<code>private.codes</code> に <code>UNIQUE(id, run_id)</code> を置き、達成の <code>(code_id, run_id)</code> から複合外部キーで参照します。旧履歴など照合元が不明な場合は <code>code_id</code> を空にします。失効は削除せず <code>revoked_at</code> で記録します。</p>
+<footer><span>推奨する主要テーブルの関係</span><span>02　/　05</span></footer>
+</section>
+<section>
+<header><span>フィーエるんるん　 /　ACCESS CONTROL</span><span>公開前の対策</span></header>
+<h2>誰が何をできるかをDBで決める</h2>
+<p class="lead">Supabaseの匿名ログインでもDB上は <code>authenticated</code> です。今の <code>submit_code</code> は匿名を拒否できますが、メールなど他の認証方法が有効だと、Google未連携の人も条件を満たします。</p>
+<h3>権限の境界</h3>
+<table class="tight"><thead><tr><th style="width:25%">対象</th><th style="width:29%">許可する操作</th><th>保護の方法</th></tr></thead><tbody>
+<tr><td>公開ミッション</td><td>全員が公開中の情報を読む</td><td>公開列だけ返す。配点・期間・公開状態はDBを正とし、画面の仮データと分離。</td></tr>
+<tr><td>profiles / visits</td><td>仮IDから訪問記録。本人は自分の表示名などを変更</td><td>初回入口・作成時刻・Google連携時刻は関数が管理。本人には編集可能な列だけ許可。</td></tr>
+<tr><td>private.contacts</td><td>本人が更新。運営は同意の範囲内で参照</td><td>連絡先・連絡希望・関心を分離。参加者一覧には必要な項目だけ返し、認証メールは公開しない。</td></tr>
+<tr><td>achievements</td><td>本人分のみ閲覧。加点はGoogle連携後</td><td>直接書込は禁止。関数で利用者IDを取得し、非匿名かつGoogleの認証情報が紐付くことを照合。</td></tr>
+<tr><td>private.admins<br>private.codes</td><td>管理者のみ発行・失効。名簿登録は手動</td><td>全管理関数でGoogle連携と名簿を検証。発行者・発行日時を記録。一般の利用者にはコード一覧を返さない。</td></tr>
+<tr><td>手伝い・お礼</td><td>管理者が承認し、本人が通知を読む</td><td>依頼ごとの申請IDを一意に承認し、達成とお礼を同じ処理で確定。お礼の達成IDも一意にする。</td></tr>
+</tbody></table>
+<h3>公開する関数と特権処理を分離する</h3>
+<p>現行の2関数は <code>search_path</code> を固定し、実行権も制限しています。一方、<code>public</code> がAPIに公開されている場合、所有者権限で動く関数を直接呼び出せる構成です。公開側を <code>SECURITY INVOKER</code> の窓口にし、特権が必要な処理だけをAPI非公開の専用スキーマへ移します。</p>
+<p>内部関数も単独で権限を検証します。呼出側には専用スキーマの <code>USAGE</code> と対象関数の <code>EXECUTE</code> だけ付与し、テーブルは非公開のままにします。新規関数の <code>PUBLIC</code> 実行権も同じトランザクションで取り消します。</p>
+<div class="warn"><b>コードの総当たりを防ぐ</b>　発行時と照合時に同じ正規化を行い、空文字を拒否。推測しにくい乱数、短い有効期間、利用者単位の試行制限を組み合わせます。失敗回数をDBに書いてから例外を投げると記録も取り消されるため、制限対象の失敗は処理結果として返し、画面側も合わせて変更します。</div>
+<p>画面の表示判断は <code>is_admin()</code>、集計は <code>admin_stats()</code>、参加者の取得はページ分割した <code>admin_participants()</code> に分けます。管理画面を隠すだけではAPIへのアクセスを防げません。</p>
+<p class="note">公式資料　<a href="https://supabase.com/docs/guides/database/postgres/row-level-security">RLSと特権関数</a>　／　<a href="https://supabase.com/docs/guides/auth/auth-anonymous">匿名ユーザーの権限</a>　／　<a href="https://supabase.com/docs/guides/auth/identities">認証情報の紐付け</a></p>
+<footer><span>アクセス制御と不正対策</span><span>03　/　05</span></footer>
+</section>
+<section>
+<header><span>フィーエるんるん　 /　OPERATIONS</span><span>集計と無料運用</span></header>
+<h2>来場者数とアクセス回数を分ける</h2>
+<p>同じ人が3回開けば訪問は3回、同じIDなら訪問者は1件です。別の端末やブラウザで仮IDが増えるため、「開いた人」は利用者ID単位の概数です。Google連携済みでも未達成の人はいます。</p>
+<h3>管理画面の数え方を先に決める</h3>
+<table class="tight"><thead><tr><th style="width:28%">指標</th><th>推奨する定義</th></tr></thead><tbody>
+<tr><td>訪問回数・訪問者数</td><td>期間内の <code>visits</code> の件数と利用者IDの重複を除いた件数。期間は日本時間の開始以上・終了未満。OAuthの戻りは再訪に含めない。</td></tr>
+<tr><td>入口別の人数</td><td>期間内の訪問者を初回の <code>first_ref</code> で分類。初回が空なら「直接」のまま。毎回の流入元は <code>visits.ref</code> で別集計。</td></tr>
+<tr><td>Google連携</td><td>現在の連携有無は認証情報から判定。期間内の初回連携数は信頼できる連携時刻で集計。初回達成時刻で代用しない。</td></tr>
+<tr><td>開いただけ・深さ</td><td>期間内の訪問者ごとに期間内の達成を集約。0件は「開いただけ」。他は制作 ＞ 参加 ＞ 応援の最深1区分。訪問と達成の生データ同士を結合して件数を増やさない。</td></tr>
+</tbody></table>
+<p class="note">既存のGoogleアカウントに切り替える場合、仕様案では仮IDの履歴を移しません。ログイン成功時に本人のプロフィールを補完し、仮IDとの混同を避けます。新規連携では同じIDと初回入口を保ちます。</p>
+<h3>無料枠で先に確認する3点</h3>
+<p><span class="num">1</span><b>会場の回線。</b> 匿名ログインは既定で1 IPあたり30回／時。既存セッションの再利用とは別です。初回に全員が同じWi-Fiで開くなら、事前に上限と想定人数を照合。Turnstileとアプリ側のトークン送信をセットで試し、制限時も閲覧・Googleログインを可能にします。</p>
+<p><span class="num">2</span><b>容量と通信量。</b> FreeはDB 500 MB、月間アクティブユーザー5万人、通常の転送量5 GB。仮IDは自動削除されません。仮に毎日200人が3回開くと年間約21.9万行の訪問です。索引を含む実容量を月次で測り、保持期間を決めます。履歴は直近20件ずつ、残高・達成数はDBで集計します。</p>
+<p><span class="num">3</span><b>停止と復旧。</b> 1週間の非アクティブで無料プロジェクトは停止対象です。発表前に認証・コード送信・集計を通し、定期的に別の安全な場所へバックアップを取り、Authを含めてどこまで復元できるか確認します。常時稼働が必須になったら有料化を判断します。</p>
+<div class="box"><b>削除前に集計への影響を確認。</b> 現行はAuthユーザー削除でプロフィール・訪問・達成も消えます。長期推移が必要なら個人を識別しない集計値を先に確定します。日別のユニーク数を足しても月間ユニーク数にはなりません。</div>
+<p class="note">公式資料　<a href="https://supabase.com/pricing">無料枠と停止条件</a>　／　<a href="https://supabase.com/docs/guides/auth/rate-limits">認証の回数制限</a>　／　<a href="https://supabase.com/docs/guides/auth/auth-anonymous">匿名IDの管理</a>　／　<a href="https://supabase.com/docs/guides/platform/backups">バックアップ</a></p>
+<footer><span>集計の定義と運用条件</span><span>04　/　05</span></footer>
+</section>
+<section>
+<header><span>フィーエるんるん　 /　ROLLOUT</span><span>移行と検証</span></header>
+<h2>現在の履歴を残して切り替える</h2>
+<p>初回の4件だけなら現行の一意制約を維持できます。定期開催を始める場合は次の順で変更します。既存の初期SQLは再実行せず、確認した実環境との差分を新しいマイグレーションにします。</p>
+<h3>移行の順序</h3>
+<ol class="steps">
+<li><b>実環境を照合する。</b> 5表、2関数、権限、RLS、適用履歴を確認。特に以前エラーが出た <code>private.codes</code> の有無を確認し、変更前の達成件数と利用者別合計を控えてバックアップします。</li>
+<li><b>列・表を追加する。</b> ミッションごとに初回開催を用意し、既存の達成とコードに開催IDを補完します。過去の回を特定できない場合は「移行前」として区別し、使用コードや連携時刻を推定で埋めません。</li>
+<li><b>書き込み経路をそろえる。</b> 短時間の受付停止か新旧両対応の関数で移行中の欠損を防ぎます。未設定・重複が0件であることを確認し、開催IDを必須化。新しい一意制約を作ってから古い制約を外し、関数の <code>ON CONFLICT</code> も同時に切り替えます。</li>
+<li><b>表示と集計を切り替える。</b> 画面はDBから開催中の回・点数・達成状態を取得。過去の回と今の回を分けます。旧APIは互換性を保って段階的に廃止。新旧で件数・合計が一致するまで次の開催を開きません。</li>
+</ol>
+<h3>公開・移行の合格条件（未実施）</h3>
+<table class="tight"><thead><tr><th style="width:27%">テスト</th><th>期待する結果</th></tr></thead><tbody>
+<tr><td>認証・権限</td><td>匿名やGoogle未連携の加点、他人の履歴や連絡先の取得、一般利用者からの管理関数の直接実行はいずれも不可。</td></tr>
+<tr><td>同時送信</td><td>同じ利用者・同じ回に10件並行送信しても達成は1件。別人は同じコードを利用でき、次の回は同じ人も再度達成できる。</td></tr>
+<tr><td>期限・失効・再試行</td><td>開始直前、終了時刻ちょうど、失効後は付与なし。誤入力の連続で制限が効き、再読込しても二重付与なし。</td></tr>
+<tr><td>流入・集計</td><td>入口A→B→Google新規連携で訪問2、初回A、IDは1つ。未達成の連携者は「開いただけ」。お礼の再承認は通知1件。</td></tr>
+</tbody></table>
+<div class="box"><b>後から拡張する部分。</b> 0.5点を採用するなら0.1点単位の整数に統一し、既存値を10倍して表示時に戻します。日次は日本時間の日付と回数枠をDBで管理し、購入は検証済み注文IDで重複を防ぎます。単純な加点だけなら達成履歴の合計で十分です。</div>
+<p class="note">確認箇所　初期SQL 5–80行、AppContext.tsx 39–51・97–112行、actions.ts 51–74・125–129行、supabase/points-api.ts、LoginScreen.tsx、AdminScreen.tsx、DataScreen.tsx、mock_missions.json。仕様書の第2・3・4・6節と照合。</p>
+<footer><span>段階的な導入と確認項目</span><span>05　/　05</span></footer>
+</section>
+</main></html>

@@ -40,10 +40,22 @@ export function MypageScreen() {
           </div>
           <button type="button" className="btn btn-outline" style={{ padding: '0 14px' }} onClick={() => act.go('account')}>アカウント管理</button>
         </div>
-        <div className="grid-3">
-          <div className="card stat"><span className="t-sm t-sub">累計</span><span className="stat-num">{fmt(st.pt)}</span></div>
-          <div className="card stat"><span className="t-sm t-sub">達成</span><span className="stat-num">{list.achCount}</span></div>
-          <div className="card stat"><span className="t-sm t-sub">未達成</span><span className="stat-num">{list.notCount}</span></div>
+        <div className={st.connected ? 'stack g8' : 'grid-3'}>
+          <div className="card stat" aria-live="polite">
+            <span className="t-sm t-sub">{st.connected ? POINT_NAME : '累計'}</span>
+            <span className="stat-num">{st.pointsStatus === 'ready' ? fmt(st.pt) : '—'}</span>
+          </div>
+          {st.pointsStatus === 'loading' && <p role="status" className="t-sm t-sub">ポイントを読み込み中…</p>}
+          {st.pointsStatus === 'error' && (
+            <div className="stack g8">
+              <p role="alert" className="note-warn">ポイントを読み込めませんでした。</p>
+              <button type="button" className="btn btn-outline self-start" onClick={act.refreshPoints}>再読み込み</button>
+            </div>
+          )}
+          {!st.connected && <>
+            <div className="card stat"><span className="t-sm t-sub">達成</span><span className="stat-num">{list.achCount}</span></div>
+            <div className="card stat"><span className="t-sm t-sub">未達成</span><span className="stat-num">{list.notCount}</span></div>
+          </>}
         </div>
         <button type="button" className="tile-btn" style={{ minHeight: 'var(--tap-lg)', padding: '0 16px', gap: 12, borderRadius: 'var(--r-card)' }} onClick={() => act.go('rewards')}>
           <Icon name="gift" color="var(--c-icon-on)" />
@@ -51,7 +63,7 @@ export function MypageScreen() {
           <span className="t-sm t-sub t-nowrap">{reward.nextLineShort}</span>
           <span aria-hidden="true">›</span>
         </button>
-        <section className="card stack g6 pad">
+        {!st.connected && <section className="card stack g6 pad">
           <h2 className="h-card">{POINT_NAME}の推移（この7日）</h2>
           <div className="chart" role="img" aria-label={'この7日の' + POINT_NAME + '　' + vals.map((v, i) => days[i] + ' ' + v).join('、')}>
             {vals.map((v, i) => (
@@ -62,11 +74,12 @@ export function MypageScreen() {
               </div>
             ))}
           </div>
-        </section>
+        </section>}
       </div>
       <section className="card history">
         <h2 className="h-card">達成の履歴</h2>
         <div className="noscroll" tabIndex={0} aria-label="達成の履歴（スクロールできます）" style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
+          {st.connected && st.pointsStatus === 'ready' && st.history.length === 0 && <p className="t-sm t-sub">達成の履歴はまだありません。</p>}
           {st.history.map((h, i) => (
             <div key={i} className="history-row">
               <span className="t-sub">{h.t}</span>
