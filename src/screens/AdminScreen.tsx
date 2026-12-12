@@ -4,76 +4,14 @@
 import type { ComponentType } from 'react';
 import { useApp } from '../state/AppContext';
 import { mockAdmin, mockStats } from '../data';
-import { fmt } from '../logic/format';
 import type { AdminTab, PeopleFilter } from '../types';
-import { Bar, Tabs } from '../components/parts';
+import { Tabs } from '../components/parts';
 import { useAdminData, type AdminView } from '../hooks/useAdminData';
 import { EventsAdmin, MemberPage, MissionsAdmin } from './AdminPanes';
+import { Insights } from './AdminInsights';
 import { Icon } from '../components/Icon';
 
 const A = mockAdmin;
-const pct = (n: number, d: number) => (d > 0 ? Math.round((n / d) * 100) : 0) + '%';
-
-function Overview({ d }: { d: AdminView }) {
-  const { act } = useApp();
-  const S = d.summary;
-  const openMax = Math.max(1, ...d.entries.map((e) => e.opened));
-  const depthMax = Math.max(1, ...d.depth.map((x) => x.n));
-  const kpis = [
-    { label: '開いた人', v: fmt(S.opened), note: '仮IDが付いた人の数' },
-    { label: '仮IDのまま', v: fmt(S.anon), note: '開いた人の' + pct(S.anon, S.opened) },
-    { label: 'Googleでつないだ人', v: fmt(S.google), note: '開いた人の' + pct(S.google, S.opened) },
-    { label: '達成の数', v: fmt(S.achievements), note: S.thanks === null ? 'コードで記録した数' : 'お礼を送った ' + S.thanks + '件' },
-  ];
-  return (
-    <div className="stack g14">
-      <div className="grid-kpi">
-        {kpis.map((k) => (
-          <div key={k.label} className="card kpi">
-            <span className="t-sm t-sub">{k.label}</span>
-            <span className="kpi-num">{k.v}</span>
-            <span className="t-sm t-sub">{k.note}</span>
-          </div>
-        ))}
-      </div>
-      <div className="grid-hero">
-        <section className="card stack g8 pad">
-          <h2 className="h-card">入口ごとの人数</h2>
-          <div className="row t-sm t-sub" style={{ gap: 14 }}>
-            <span><span className="sw c-a" /> 開いた人</span>
-            <span><span className="sw c-c" /> うちGoogleでつないだ人</span>
-          </div>
-          {d.entries.map((e) => (
-            <div key={e.ref || 'none'} className="stack g2">
-              <div className="spread t-md">
-                <span>{e.ref ? <span className="ref-tag">{e.ref}</span> : null}{e.label}</span>
-                <span className="t-bold t-nowrap">{e.opened}人 <span className="t-sub" style={{ fontWeight: 400 }}>／ {e.google}人</span></span>
-              </div>
-              <div className="cross-bar">
-                <div style={{ width: pct(e.opened, openMax) }}>
-                  <div className="c-c" style={{ width: pct(e.google, e.opened) }} />
-                  <div className="c-a" style={{ flex: 1 }} />
-                </div>
-              </div>
-            </div>
-          ))}
-          <div className="t-xs t-sub">入口は最初に開いたときの ?ref=（A〜D）で数えます。</div>
-        </section>
-        <section className="card stack g8 pad">
-          <h2 className="h-card">どこまで関わったか</h2>
-          {d.depth.map((x) => (
-            <div key={x.label} className="stack g2">
-              <div className="spread t-md"><span>{x.label}</span><span className="t-bold">{x.n}人</span></div>
-              <Bar w={pct(x.n, depthMax)} />
-            </div>
-          ))}
-          <div className="t-xs t-sub">1人を一番深い関わり方で数えます。</div>
-          <button type="button" className="btn btn-outline-accent self-start" style={{ padding: '0 14px', marginTop: 4 }} onClick={() => act.go('data')}>くわしいデータを見る ›</button>
-        </section>
-      </div>
-    </div>
-  );
-}
 
 function People({ d }: { d: AdminView }) {
   const { st, act } = useApp();
@@ -112,7 +50,6 @@ function People({ d }: { d: AdminView }) {
               <th scope="col" className="num">達成</th>
               <th scope="col">深さ</th>
               {!d.live && <th scope="col">称号</th>}
-              {!d.live && <th scope="col">声かけ</th>}
               {!d.live && <th scope="col">関わりたいこと</th>}
               <th scope="col">最後に開いた日</th>
             </tr>
@@ -126,18 +63,17 @@ function People({ d }: { d: AdminView }) {
                 <td className="num">{p.ach}</td>
                 <td>{p.depth}</td>
                 {!d.live && <td>{p.title || <span className="t-sub">—</span>}</td>}
-                {!d.live && <td>{p.contact ? 'してほしい' : <span className="t-sub">—</span>}</td>}
                 {!d.live && <td>{p.want || <span className="t-sub">—</span>}</td>}
                 <td className="t-nowrap">{p.last}</td>
               </tr>
             ))}
             {rows.length === 0 && (
-              <tr><td colSpan={d.live ? 6 : 9} className="t-sub" style={{ textAlign: 'center', padding: 20 }}>当てはまる人はいません</td></tr>
+              <tr><td colSpan={d.live ? 6 : 8} className="t-sub" style={{ textAlign: 'center', padding: 20 }}>当てはまる人はいません</td></tr>
             )}
           </tbody>
         </table>
       </div>
-      <div className="t-xs t-sub">仮IDの人は名前が無いので、IDの頭4文字で出します。{d.live ? '称号、声かけ、関わりたいことは、マイページの項目ができたら列を足します。' : '表示名と連絡先は、Googleでつないだ人だけが持ちます。'}</div>
+      <div className="t-xs t-sub">仮IDの人は名前が無いので、IDの頭4文字で出します。{d.live ? '称号と関わりたいことは、マイページの項目ができたら列を足します。' : '表示名と連絡先は、Googleでつないだ人だけが持ちます。'}</div>
     </div>
   );
 }
@@ -206,7 +142,7 @@ function Codes() {
   );
 }
 
-const PANES: Record<AdminTab, ComponentType<{ d: AdminView }>> = { overview: Overview, people: People, missions: MissionsAdmin, events: EventsAdmin, thanks: ThanksApprove, codes: Codes };
+const PANES: Record<AdminTab, ComponentType<{ d: AdminView }>> = { overview: Insights, people: People, missions: MissionsAdmin, events: EventsAdmin, thanks: ThanksApprove, codes: Codes };
 
 export function AdminScreen() {
   const { st, act } = useApp();
@@ -226,7 +162,7 @@ export function AdminScreen() {
         value={st.adminTab}
         onPick={(k) => act.set({ adminTab: k, memberId: null })}
         tabs={[
-          { key: 'overview', label: '概要' },
+          { key: 'overview', label: '概要とデータ' },
           { key: 'people', label: '参加者一覧' },
           { key: 'missions', label: 'ミッション' },
           { key: 'events', label: 'イベント' },

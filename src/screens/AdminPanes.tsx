@@ -172,7 +172,7 @@ export function MemberPage({ d }: { d: AdminView }) {
     ['最後に開いた日', p.last || '—'],
   ];
   if (!d.live) {
-    rows.push(['Xのリンク', p.x || '—'], ['声をかけてほしいか', p.contact ? 'してほしい' : 'どちらでもない'], ['関わりたいこと', p.want || '—']);
+    rows.push(['Xのリンク', p.x || '—'], ['関わりたいこと', p.want || '—']);
   }
   return (
     <div className="stack g14">
@@ -198,7 +198,7 @@ export function MemberPage({ d }: { d: AdminView }) {
           <dl className="kv">
             {rows.map(([k, v]) => (<div key={k} className="kv-row"><dt className="t-sub">{k}</dt><dd>{v}</dd></div>))}
           </dl>
-          {d.live && <p className="t-xs t-sub" style={{ marginTop: 8 }}>Xのリンク、声かけ、関わりたいことは、マイページの項目が Supabase にできたら出ます。</p>}
+          {d.live && <p className="t-xs t-sub" style={{ marginTop: 8 }}>Xのリンクと関わりたいことは、マイページの項目が Supabase にできたら出ます。</p>}
         </section>
       </div>
       <p className="t-xs t-sub">管理者だけが見られる画面です。本人のマイページを読むだけで、ここからは直せません。</p>

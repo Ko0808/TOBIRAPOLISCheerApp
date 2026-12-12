@@ -62,3 +62,49 @@ $$;
 
 revoke all on function public.is_admin(), public.admin_stats(), public.admin_participants() from public, anon;
 grant execute on function public.is_admin(), public.admin_stats(), public.admin_participants() to authenticated;
+
+-- 管理者だけに、日ごとの数を返す（データ画面のグラフ用）。日付は日本時間で区切る
+--   visitors: その日に開いた人（同じ人は1日1人）
+--   new_users: その日に初めて開いた人。by_ref はその入口別（'' は入口なし）
+--   google: その日に初めて開いた人のうち、いま Google でつないでいる人
+--   achievements: その日に記録された達成の数
+create function public.admin_daily(p_days integer default 90)
+returns table (day date, visitors bigint, new_users bigint, google bigint, achievements bigint, by_ref jsonb)
+language plpgsql stable security definer set search_path = '' as $$
+declare v_from date;
+begin
+  if not public.is_admin() then raise exception 'forbidden'; end if;
+  v_from := (now() at time zone 'Asia/Tokyo')::date - greatest(1, least(coalesce(p_days, 90), 366)) + 1;
+  return query
+  with d as (
+    select g::date as day from generate_series(v_from, (now() at time zone 'Asia/Tokyo')::date, interval '1 day') g
+  ),
+  vis as (
+    select (vi.opened_at at time zone 'Asia/Tokyo')::date as day, count(distinct vi.user_id) as n
+    from public.visits vi where vi.opened_at >= v_from::timestamp at time zone 'Asia/Tokyo' group by 1
+  ),
+  np as (
+    select (pr.created_at at time zone 'Asia/Tokyo')::date as day, coalesce(pr.first_ref, '') as ref,
+      not coalesce(u.is_anonymous, true) as g
+    from public.profiles pr left join auth.users u on u.id = pr.id
+    where pr.created_at >= v_from::timestamp at time zone 'Asia/Tokyo'
+  ),
+  nu as (
+    select np.day, count(*) as n, count(*) filter (where np.g) as g from np group by np.day
+  ),
+  nr as (
+    select x.day, jsonb_object_agg(x.ref, x.n) as by_ref
+    from (select np.day, np.ref, count(*) as n from np group by np.day, np.ref) x group by x.day
+  ),
+  ac as (
+    select (a.achieved_at at time zone 'Asia/Tokyo')::date as day, count(*) as n
+    from public.achievements a where a.achieved_at >= v_from::timestamp at time zone 'Asia/Tokyo' group by 1
+  )
+  select d.day, coalesce(vis.n, 0), coalesce(nu.n, 0), coalesce(nu.g, 0), coalesce(ac.n, 0), coalesce(nr.by_ref, '{}'::jsonb)
+  from d left join vis on vis.day = d.day left join nu on nu.day = d.day left join nr on nr.day = d.day left join ac on ac.day = d.day
+  order by d.day;
+end;
+$$;
+
+revoke all on function public.admin_daily(integer) from public, anon;
+grant execute on function public.admin_daily(integer) to authenticated;

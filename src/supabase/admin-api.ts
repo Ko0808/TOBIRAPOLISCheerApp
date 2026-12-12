@@ -8,6 +8,9 @@ export interface AdminStats {
 }
 export interface Participant { id: string; name: string; google: boolean; ref: string; ach: number; pt: number; last: string }
 
+/** 日ごとの数。day は日本時間の YYYY-MM-DD。byRef の '' は入口なし */
+export interface DailyRow { day: string; visitors: number; newUsers: number; google: number; achievements: number; byRef: Record<string, number> }
+
 const num = (v: unknown) => (typeof v === 'number' ? v : Number(v) || 0);
 
 export function createAdminApi(client: SupabaseClient) {
@@ -24,6 +27,17 @@ export function createAdminApi(client: SupabaseClient) {
         achievements: num(data.achievements), achievers: num(data.achievers),
         entries: Array.isArray(data.entries) ? data.entries.map((e: Record<string, unknown>) => ({ ref: String(e.ref || ''), opened: num(e.opened), google: num(e.google) })) : [],
       };
+    },
+    async daily(days: number): Promise<DailyRow[] | null> {
+      const { data, error } = await client.rpc('admin_daily', { p_days: days });
+      if (error || !Array.isArray(data)) return null;
+      return data.map((r: Record<string, unknown>) => {
+        const br = (r.by_ref && typeof r.by_ref === 'object' ? r.by_ref : {}) as Record<string, unknown>;
+        return {
+          day: String(r.day), visitors: num(r.visitors), newUsers: num(r.new_users), google: num(r.google), achievements: num(r.achievements),
+          byRef: Object.fromEntries(Object.entries(br).map(([k, v]) => [k, num(v)])),
+        };
+      });
     },
     async participants(): Promise<Participant[] | null> {
       const { data, error } = await client.rpc('admin_participants');
