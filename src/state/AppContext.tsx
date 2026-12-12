@@ -10,7 +10,7 @@ import { initialState } from './initialState';
 import { getIdTokenResult, onIdTokenChanged, signOut } from 'firebase/auth';
 import { firebaseAuth } from '../firebase/client';
 import { createPointsApi } from '../firebase/points-api';
-import { supabase } from '../supabase/client';
+import { oauthCallbackError, supabase } from '../supabase/client';
 import { createSupabasePointsApi } from '../supabase/points-api';
 import { readEntryRef } from '../logic/entryRef';
 
@@ -23,6 +23,8 @@ interface AppCtx {
   list: ReturnType<typeof listMissions>;
   start: ReturnType<typeof startProgress>;
   reward: ReturnType<typeof rewardLines>;
+  oauthError: string | null;
+  clearOauthError: () => void;
 }
 
 const Ctx = createContext<AppCtx | null>(null);
@@ -56,8 +58,17 @@ function startSupabaseSession() {
 
 export function AppProvider({ children }: { children: ReactNode }) {
   // 操作は「最新の状態」を読む。書いた直後に読む操作もあるので、box の中身も同時に進める。
-  const [box] = useState(() => ({ st: initialState(!!backend) }));
+  const [box] = useState(() => {
+    const state = initialState(!!backend);
+    if (supabase && oauthCallbackError) {
+      state.view = 'login';
+      const pendingId = sessionStorage.getItem('tobira.pendingMission');
+      state.pendingId = mockMissions.some((mission) => mission.id === pendingId) ? pendingId : null;
+    }
+    return { st: state };
+  });
   const [st, setSt] = useState<AppState>(box.st);
+  const [oauthError, setOauthError] = useState(oauthCallbackError);
   const wide = useIsWide();
   const [act] = useState(() => createActions(
     () => box.st,
@@ -112,8 +123,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const missions = mockMissions.map((m) => decorate(m, st, start.clear));
     const byId: Record<string, MissionView> = {};
     missions.forEach((m) => { byId[m.id] = m; });
-    return { st, act, wide, missions, byId, list: listMissions(missions, st), start, reward: rewardLines(st.pt) };
-  }, [st, act, wide]);
+    return { st, act, wide, missions, byId, list: listMissions(missions, st), start, reward: rewardLines(st.pt),
+      oauthError, clearOauthError: () => setOauthError(null) };
+  }, [st, act, wide, oauthError]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
