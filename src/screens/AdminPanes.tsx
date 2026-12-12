@@ -147,11 +147,11 @@ export function EventsAdmin() {
       <div className="ev-admin">
         <section className="card stack g8 pad">
           <h2 className="h-card">{E.year}年{E.month}月<span className="t-sm t-sub" style={{ fontWeight: 400 }}>　日を押すと予定を足せます</span></h2>
-          <div className="mcal" role="grid" aria-label={E.month + '月のカレンダー'}>
-            {WEEKDAYS.map((w, i) => <div key={w} role="columnheader" className={'mcal-wd' + (i === 0 ? ' sun' : i === 6 ? ' sat' : '')}>{w}</div>)}
+          <div className="mcal" role="group" aria-label={E.month + '月のカレンダー'}>
+            {WEEKDAYS.map((w, i) => <div key={w} aria-hidden="true" className={'mcal-wd' + (i === 0 ? ' sun' : i === 6 ? ' sat' : '')}>{w}</div>)}
             {cells.map((dd, k) => dd === 0 ? <div key={'b' + k} className="mcal-cell blank" /> : (
               <button
-                key={dd} type="button" role="gridcell" aria-selected={sel === dd}
+                key={dd} type="button" aria-pressed={sel === dd}
                 className={'mcal-cell' + (dd === E.today ? ' today' : '')}
                 onClick={() => { setSel(dd); setConfirmIdx(null); }}
                 aria-label={E.month + '月' + dd + '日（' + wd(dd) + '）' + E.events.filter((e) => e.d === dd).map((e) => '、' + e.title).join('')}
@@ -276,7 +276,7 @@ function MemberBody({ d, p }: { d: AdminView; p: AdminView['participants'][numbe
         <h2 className="h-card">達成の履歴 {H.rows.length}件<span className="t-sm t-sub" style={{ fontWeight: 400 }}>　見出しを押すと並べかわります</span></h2>
         {H.rows.length > 0 && <SortTable rows={H.rows.map((r, i) => ({ ...r, i }))} cols={histCols} initial={{ key: 'at', desc: true }} caption="達成の履歴" rowKey={(r) => String(r.i)} />}
       </section>
-      {H.sample && <p className="admin-note">見本：履歴と{POINT_NAME}の移り変わりは、形を見るための見本です。本物は Supabase の admin_member_history() から取ります</p>}
+      {H.sample && <p className="admin-note">見本：履歴と{POINT_NAME}の移り変わりは、形を見るための見本です。本番ではその人の達成の記録から出します</p>}
       <p className="t-xs t-sub">管理者だけが見られる画面です。本人のマイページを読むだけで、ここからは直せません。</p>
     </div>
   );

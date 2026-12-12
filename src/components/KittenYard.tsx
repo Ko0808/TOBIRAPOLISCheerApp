@@ -146,7 +146,7 @@ export function KittenYard({ count, cap = 12, label, big = false }: { count: num
       <div className="row g8 t-sm t-sub" style={{ flexWrap: 'wrap' }}>
         <span>子猫 <b>{count.toLocaleString('ja-JP')}</b>匹（{label}）</span>
         {rest > 0 && <span className="t-nowrap">ほかに{rest.toLocaleString('ja-JP')}匹</span>}
-        <button type="button" className="btn btn-outline kit-pause push" aria-pressed={paused} onClick={() => setPaused((p) => !p)}>
+        <button type="button" className="btn btn-outline kit-pause push" onClick={() => setPaused((p) => !p)}>
           {paused ? '猫を動かす' : '猫を止める'}
         </button>
       </div>

@@ -41,6 +41,8 @@ export function KittenLayer() {
     document.addEventListener('keydown', onPress, true);
 
     let nth = 0;
+    let raf = 0;                                 // 飛んでいる猫のコマ（片付けで止める）
+    const hostEl = layer.current;
     const queue: { points: number; from: DOMRect | null }[] = [];
     let busy = false;
 
@@ -124,9 +126,9 @@ export function KittenLayer() {
         poseKit(svg, pose);
         el.style.opacity = String(op);
         el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${(sc * dir).toFixed(3)}, ${sc.toFixed(3)})`;
-        requestAnimationFrame(frame);
+        raf = requestAnimationFrame(frame);
       };
-      requestAnimationFrame(frame);
+      raf = requestAnimationFrame(frame);
     }
 
     kittenBus.setLauncher((points) => {
@@ -137,6 +139,8 @@ export function KittenLayer() {
       return true;
     });
     return () => {
+      cancelAnimationFrame(raf);
+      hostEl?.querySelectorAll('.kit-runner').forEach((el) => el.remove());
       kittenBus.setLauncher(null);
       document.removeEventListener('pointerdown', onPress, true);
       document.removeEventListener('keydown', onPress, true);

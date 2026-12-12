@@ -70,7 +70,8 @@ function People({ d }: { d: AdminView }) {
         {sorted.map((p) => {
           const dep = depthOf(p);
           return (
-            <li key={p.id}><button type="button" className={'person' + (p.google ? '' : ' anon')} onClick={() => act.openMember(p.id)}>
+            <li key={p.id}><button type="button" className={'person' + (p.google ? '' : ' anon')} onClick={() => act.openMember(p.id)}
+              aria-label={`${p.name}、${p.google ? 'Googleでつないだ人' : '仮IDの人'}、${p.ref ? refLabel(p.ref) + 'から' : '入口なし'}${!d.live && p.title ? '、称号 ' + p.title : ''}${!d.live && p.want ? '、関わりたいこと ' + p.want : ''}、深さ ${p.depth}、達成 ${p.ach}回、最後に開いた日 ${p.last}。まとめを開く`}>
               <span className="person-av" aria-hidden="true">{p.google ? p.name.replace(/^メンバー/, '').charAt(0) : '?'}</span>
               <span className="person-main">
                 <span className="person-name">{p.name}</span>
@@ -198,7 +199,7 @@ export function AdminScreen() {
           { key: 'codes', label: 'コードとお知らせ' },
         ]}
       />
-        <span className="demo-chip t-nowrap">{d.live ? '概要と参加者一覧は本物の数です。ミッション、イベント、お礼の承認、コードはまだ仮です' : 'デモ：数字と人はすべて仮です（' + A.summary.week + '）'}</span>
+        <span className="demo-chip">{d.live ? '概要と参加者一覧は本物の数です。ミッション、イベント、お礼の承認、コードはまだ仮です' : 'デモ：数字と人はすべて仮です（' + A.summary.week + '）'}</span>
       </div>
       {st.adminTab === 'people' && st.memberId ? <MemberPage d={d} /> : <Pane d={d} />}
     </div>

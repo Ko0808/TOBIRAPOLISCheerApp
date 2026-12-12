@@ -194,6 +194,7 @@ export function createActions(get: Get, set: Set, isWide: () => boolean, backend
     const changed = st.accountId !== account.id;
     if (changed || (st.logged && !account.verified)) {
       pointsRequest += 1;
+      if (changed) set({ admin: false, adminTab: 'overview', memberId: null });   // 別の人に替わったら管理者の表示を戻す
       set({ pt: 0, history: [], count: {}, stage: {}, pointsStatus: 'loading', code: '', codeError: '', codePending: false });
     }
     set({

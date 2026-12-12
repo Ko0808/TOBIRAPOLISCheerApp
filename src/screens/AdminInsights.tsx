@@ -157,16 +157,16 @@ export function Insights({ d }: { d: AdminView }) {
 
   return (
     <div className="stack g14">
-      {!d.live && <p className="admin-note">見本：グラフの数は形を見るための見本です。本物は Supabase の admin_daily() と admin_participants() から取ります</p>}
+      {!d.live && <p className="admin-note">見本：グラフの数は形を見るための見本です。本番では集めた記録から出します</p>}
 
       <div className="viz-filters">
         <Pills<Range> label="期間" value={range} onPick={setRange} items={RANGES} />
         <Pills<Grain> label="まとめ方" value={g} onPick={setGrain} items={[{ key: 'day', label: '日ごと' }, { key: 'week', label: '週ごと' }]} disabled={(k) => (k === 'week' && range === 7 ? '7日では週にまとめられません' : null)} />
       </div>
 
-      <div className="grid-kpi" role="tablist" aria-label="グラフにする数">
+      <div className="grid-kpi" role="group" aria-label="グラフにする数（押すと下のグラフが替わる）">
         {METRICS.map((m) => (
-          <button key={m.key} type="button" role="tab" aria-selected={metric === m.key} className="card kpi kpi-pick" onClick={() => setMetric(m.key)}>
+          <button key={m.key} type="button" aria-pressed={metric === m.key} className="card kpi kpi-pick" onClick={() => setMetric(m.key)}>
             <span className="t-sm t-sub">{m.label}</span>
             <span className="kpi-num">{fmt(sumOf(cur, m.key))}</span>
             <Delta now={sumOf(cur, m.key)} before={sumOf(prev, m.key)} off={!range} />

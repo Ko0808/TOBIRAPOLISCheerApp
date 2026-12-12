@@ -33,7 +33,7 @@ const PAD = { l: 40, r: 132, t: 12, b: 28 };
 
 function Tooltip({ x, w, children }: { x: number; w: number; children: ReactNode }) {
   const left = Math.min(Math.max(x, 80), w - 80);
-  return <div className="viz-tip" style={{ left }}>{children}</div>;
+  return <div className="viz-tip" role="status" aria-live="polite" style={{ left }}>{children}</div>;
 }
 
 /** 日付を横軸にした折れ線。系列ごとに線を引き、線の右はしに名前を出す。マウスを乗せると縦の線と値が出る */
