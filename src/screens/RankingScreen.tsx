@@ -5,6 +5,7 @@ import { mockMissions } from '../data';
 import type { Span } from '../types';
 import { BackButton, Bar, Tabs } from '../components/parts';
 import { Timeline } from '../components/Timeline';
+import { KittenYard } from '../components/KittenYard';
 
 const BADGES = ['var(--c-rank-1)', 'var(--c-rank-2)', 'var(--c-rank-3)'];
 
@@ -13,9 +14,11 @@ export function RankingScreen() {
   const { rows, val, meIdx } = memberRanking(st);
   const mr = missionRanking(mockMissions, st);
   return (
+    <div className="stack g14">
+      <KittenYard big count={mr.total} label="みんなの達成の数" />
     <div className="stack g14 w-760">
-      <Tabs label="ランキングの種類" value={st.rtab} onPick={(k) => act.set({ rtab: k })} tabs={[{ key: 'member', label: 'メンバー' }, { key: 'mission', label: 'ミッション別' }]} />
-      <div className="row g8">
+      <Tabs label="ランキングの種類" value={st.rtab} onPick={(k) => act.set({ rtab: k })} tabs={[{ key: 'member', label: 'メンバー' }, { key: 'mission', label: 'ミッション別' }, { key: 'timeline', label: 'みんなの達成' }]} />
+      {st.rtab !== 'timeline' && <div className="row g8">
         <Tabs pill label="期間" value={st.span} onPick={(k: Span) => act.set({ span: k })} tabs={[{ key: 'month', label: '今月' }, { key: 'all', label: '累計' }]} />
         {st.rtab === 'member' && (
           <>
@@ -26,7 +29,7 @@ export function RankingScreen() {
             </select>
           </>
         )}
-      </div>
+      </div>}
       {st.rtab === 'member' && (
         <div className="stack g10">
           {rows.slice(0, 3).map((r, i) => (
@@ -66,8 +69,9 @@ export function RankingScreen() {
           ))}
         </div>
       )}
-      <Timeline title="みんなの達成" catCount={mr.total} catLabel="みんなの達成の数" />
+      {st.rtab === 'timeline' && <Timeline title="みんなの達成" catCount={mr.total} catLabel="みんなの達成の数" yard={false} limit={20} />}
       <p className="t-sm t-sub">名前と数字は仮の値です。</p>
+    </div>
     </div>
   );
 }

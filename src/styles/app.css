@@ -502,3 +502,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .timeline-row{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:8px 0;border-top:1px solid var(--c-line)}
 .timeline-row:first-child{border-top:0}
 .timeline-row.me{box-shadow:inset 3px 0 0 var(--c-accent);padding-left:10px}
+.kit-yard.big{border-radius:var(--r-card);background:linear-gradient(to bottom,transparent 0,transparent calc(100% - 10px),var(--c-track) calc(100% - 10px))}
+.kit-ledge{position:absolute;height:8px;margin-bottom:6px;border-radius:999px;background:var(--c-track);transform:translateY(0)}
+.kit-pause{min-height:32px;padding:0 12px;font-size:var(--fs-sm)}

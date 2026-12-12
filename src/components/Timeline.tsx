@@ -5,13 +5,13 @@ import { timeline } from '../logic/timeline';
 import { KittenYard } from './KittenYard';
 import { POINT_NAME } from '../logic/constants';
 
-export function Timeline({ missionId, title, catCount, catLabel, limit = 8 }: { missionId?: string; title: string; catCount: number; catLabel: string; limit?: number }) {
+export function Timeline({ missionId, title, catCount, catLabel, limit = 8, yard = true }: { missionId?: string; title: string; catCount: number; catLabel: string; limit?: number; yard?: boolean }) {
   const { st } = useApp();
   const rows = timeline(mockMissions, st, missionId, limit);
   return (
     <section className="card stack g10 pad" aria-label={title}>
       <h2 className="h-card">{title}</h2>
-      <KittenYard count={catCount} cap={missionId ? 8 : 14} label={catLabel} />
+      {yard && <KittenYard count={catCount} cap={missionId ? 8 : 14} label={catLabel} />}
       <div className="timeline" aria-live="polite">
         {rows.map((r) => (
           <div key={r.key} className={'timeline-row' + (r.me ? ' me' : '')}>

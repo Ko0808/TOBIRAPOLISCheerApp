@@ -97,7 +97,7 @@ export interface AppState {
   pendingId: string | null;
   mtab: 'main' | 'daily';
   span: Span;
-  rtab: 'member' | 'mission';
+  rtab: 'member' | 'mission' | 'timeline';
   rkind: 'pt' | 'count';
   filter: Filter;
   sort: SortKey;
