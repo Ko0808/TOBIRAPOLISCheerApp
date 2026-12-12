@@ -28,7 +28,7 @@ function niceTicks(max: number, count = 4) {
 
 export interface Series { key: string; name: string; color: string; values: number[] }
 
-const H = 240;
+const H = 200;
 const PAD = { l: 40, r: 132, t: 12, b: 28 };
 
 function Tooltip({ x, w, children }: { x: number; w: number; children: ReactNode }) {

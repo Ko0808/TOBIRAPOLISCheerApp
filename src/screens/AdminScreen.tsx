@@ -62,7 +62,11 @@ function People({ d }: { d: AdminView }) {
           <input type="search" value={st.pQuery} placeholder={d.live ? '名前' : '名前・関わりたいこと'} onChange={(e) => act.set({ pQuery: e.target.value })} />
         </label>
       </div>
-      <ul className="card people-list" aria-label={'参加者 ' + sorted.length + '人'}>
+      <div className="card">
+      <div className="person person-head" aria-hidden="true">
+        <span /><span>参加者</span><span>関わりたいこと</span><span>深さ</span><span>達成</span><span>最後に開いた</span><span />
+      </div>
+      <ul className="people-list" aria-label={'参加者 ' + sorted.length + '人'}>
         {sorted.map((p) => {
           const dep = depthOf(p);
           return (
@@ -73,25 +77,26 @@ function People({ d }: { d: AdminView }) {
                 <span className="person-sub">
                   <span className={'status ' + (p.google ? 'ok' : 'sub')}>{p.google ? 'Google' : '仮ID'}</span>
                   <span>{p.ref ? refLabel(p.ref) + 'から' : '入口なし'}</span>
-                  {!d.live && p.title && <span>称号 {p.title}</span>}
+                  {!d.live && p.title && <span>・{p.title}</span>}
                 </span>
-                {!d.live && p.want && <span className="person-want">関わりたいこと　{p.want}</span>}
               </span>
+              <span className="person-want" title={p.want || undefined}>{!d.live && p.want ? p.want : <span className="t-sub">—</span>}</span>
               <span className="person-depth" title={'関わりの深さ ' + p.depth}>
                 <span className="dots" aria-hidden="true">{DEPTHS.map((_, i) => <i key={i} className={i <= dep ? 'on' : ''} />)}</span>
                 <span className="t-xs t-sub">{p.depth}</span>
               </span>
               <span className="person-ach">
-                <span><b>{p.ach}</b><span className="t-xs t-sub"> 回達成</span></span>
+                <b>{p.ach}</b>
                 <span className="mini-bar" aria-hidden="true"><span style={{ width: Math.round((p.ach / maxAch) * 100) + '%' }} /></span>
               </span>
-              <span className="person-last t-sm t-sub">{p.last}<span className="t-xs">に開いた</span></span>
+              <span className="person-last t-sm t-sub">{p.last}</span>
               <span className="person-go" aria-hidden="true">›</span>
             </button></li>
           );
         })}
         {sorted.length === 0 && <li className="t-sub" style={{ textAlign: 'center', padding: 20 }}>当てはまる人はいません</li>}
       </ul>
+      </div>
       <p className="admin-note">押すとその人のまとめページが開きます。仮IDの人は名前が無いので、IDの頭4文字で出します。{d.live ? '称号と関わりたいことは、マイページの項目ができたら足します。' : '表示名と連絡先は、Googleでつないだ人だけが持ちます。'}</p>
     </div>
   );
@@ -178,10 +183,8 @@ export function AdminScreen() {
   const waiting = A.approvals.filter((a) => !st.approved[a.id]).length;
   const Pane = PANES[st.adminTab];
   return (
-    <div className="stack g14">
-      <div className="row g8" style={{ flexWrap: 'wrap' }}>
-        <span className="demo-chip">{d.live ? '概要と参加者一覧は本物の数です。ミッション、イベント、お礼の承認、コードはまだ仮です' : 'デモ：数字と人はすべて仮です（' + A.summary.week + '）'}</span>
-      </div>
+    <div className="stack g10 admin">
+      <div className="admin-top">
       <Tabs<AdminTab>
         label="管理画面の中身"
         value={st.adminTab}
@@ -195,6 +198,8 @@ export function AdminScreen() {
           { key: 'codes', label: 'コードとお知らせ' },
         ]}
       />
+        <span className="demo-chip t-nowrap">{d.live ? '概要と参加者一覧は本物の数です。ミッション、イベント、お礼の承認、コードはまだ仮です' : 'デモ：数字と人はすべて仮です（' + A.summary.week + '）'}</span>
+      </div>
       {st.adminTab === 'people' && st.memberId ? <MemberPage d={d} /> : <Pane d={d} />}
     </div>
   );

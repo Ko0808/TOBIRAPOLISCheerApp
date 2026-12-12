@@ -159,7 +159,7 @@ export function Insights({ d }: { d: AdminView }) {
     <div className="stack g14">
       {!d.live && <p className="admin-note">見本：グラフの数は形を見るための見本です。本物は Supabase の admin_daily() と admin_participants() から取ります</p>}
 
-      <div className="card viz-filters">
+      <div className="viz-filters">
         <Pills<Range> label="期間" value={range} onPick={setRange} items={RANGES} />
         <Pills<Grain> label="まとめ方" value={g} onPick={setGrain} items={[{ key: 'day', label: '日ごと' }, { key: 'week', label: '週ごと' }]} disabled={(k) => (k === 'week' && range === 7 ? '7日では週にまとめられません' : null)} />
       </div>
@@ -180,12 +180,14 @@ export function Insights({ d }: { d: AdminView }) {
       </div>
 
       <section className="card stack g10 pad">
-        <h2 className="h-card">{M.label}の移り変わり<span className="t-sm t-sub" style={{ fontWeight: 400 }}>　{g === 'day' ? '日ごと' : '週ごと'}・{periodName}</span></h2>
+        <div className="spread" style={{ gap: 8 }}>
+          <h2 className="h-card">{M.label}の移り変わり<span className="t-sm t-sub" style={{ fontWeight: 400 }}>　{g === 'day' ? '日ごと' : '週ごと'}・{periodName}</span></h2>
+          <button type="button" className="btn btn-outline" style={{ padding: '0 12px', minHeight: 32, fontSize: 'var(--fs-sm)' }} aria-expanded={showTable} onClick={() => setShowTable((v) => !v)}>
+            {showTable ? '表をしまう' : '表で見る'}
+          </button>
+        </div>
         <LineChart labels={buckets.map((b) => md(b[0].day))} fulls={fulls} series={series} unit={M.unit} label={M.label} />
-        <p className="t-xs t-sub">{M.note}。「アカウント登録した人」は、いま Google でつないでいる人です。日付は日本時間で区切ります。グラフの上にマウスを乗せるか、選んで左右のキーを押すと値が出ます。</p>
-        <button type="button" className="btn btn-outline self-start" style={{ padding: '0 14px' }} aria-expanded={showTable} onClick={() => setShowTable((v) => !v)}>
-          {showTable ? '表をしまう' : '表で見る（並べかえできます）'}
-        </button>
+        <p className="t-xs t-sub">{M.note}。「アカウント登録した人」は、いま Google でつないでいる人です。日付は日本時間で区切ります。マウスを乗せるか左右のキーで値が出ます。表は並べかえできます。</p>
         {showTable && <SortTable rows={dayRows} cols={dayCols} initial={{ key: 'key', desc: true }} caption={M.label + 'の表'} rowKey={(r) => r.key} />}
       </section>
 
