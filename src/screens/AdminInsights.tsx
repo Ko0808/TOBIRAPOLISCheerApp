@@ -157,7 +157,7 @@ export function Insights({ d }: { d: AdminView }) {
 
   return (
     <div className="stack g14">
-      {!d.live && <p className="note-warn t-sm" style={{ padding: '6px 12px' }}>見本：グラフの数は形を見るための見本です。本物は Supabase の admin_daily() と admin_participants() から取ります</p>}
+      {!d.live && <p className="admin-note">見本：グラフの数は形を見るための見本です。本物は Supabase の admin_daily() と admin_participants() から取ります</p>}
 
       <div className="card viz-filters">
         <Pills<Range> label="期間" value={range} onPick={setRange} items={RANGES} />

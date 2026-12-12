@@ -44,7 +44,7 @@ const KIND_LABEL: Record<MissionKind, string> = {
 const CATS = (Object.keys(CAT_LABELS) as MissionCat[]).filter((c) => c !== 'daily');
 
 function DemoNote({ children }: { children: string }) {
-  return <div className="note-warn" style={{ padding: '6px 12px' }}>{children}</div>;
+  return <p className="admin-note">{children}</p>;
 }
 
 export function MissionsAdmin() {
@@ -55,6 +55,7 @@ export function MissionsAdmin() {
   const [pt, setPt] = useState('100');
   const [desc, setDesc] = useState('');
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);   // 足す欄は押したときだけ出す（一覧を先に見せる）
   const list = mockMissions.filter((m) => m.cat !== 'daily');
   const ptNum = Math.round(Number(pt));
   const ok = title.trim() !== '' && ptNum > 0;
@@ -66,13 +67,14 @@ export function MissionsAdmin() {
       ...(kind === 'approve' ? { pendingText: '運営が確かめています', approveLabel: '手伝った' } : {}),
     };
     act.addMission(m);
-    setTitle(''); setDesc('');
+    setTitle(''); setDesc(''); setOpen(false);
   };
   return (
     <div className="stack g12" data-rev={st.rev}>
       <DemoNote>デモ：足したり消したりすると、ミッションの一覧にすぐ反映します。保存はまだしないので、再読み込みで元に戻ります。</DemoNote>
+      {open && (
       <section className="card stack g10 pad">
-        <h2 className="h-card">ミッションを足す</h2>
+        <div className="spread"><h2 className="h-card">ミッションを足す</h2><button type="button" className="btn btn-outline" style={{ padding: '0 14px' }} onClick={() => setOpen(false)}>閉じる</button></div>
         <div className="admin-form">
           <label className="stack g4"><span className="label">名前</span>
             <input className="input" value={title} placeholder="例：もくもく会で作品を見せる" onChange={(e) => setTitle(e.target.value)} /></label>
@@ -91,8 +93,12 @@ export function MissionsAdmin() {
         </div>
         <button type="button" className="btn btn-primary self-start" style={{ padding: '0 20px' }} disabled={!ok} onClick={add}>足す</button>
       </section>
+      )}
       <section className="card stack pad">
-        <h2 className="h-card" style={{ marginBottom: 4 }}>今のミッション {list.length}件（デイリーを除く）</h2>
+        <div className="spread" style={{ marginBottom: 4 }}>
+          <h2 className="h-card">今のミッション {list.length}件（デイリーを除く）</h2>
+          {!open && <button type="button" className="btn btn-primary" style={{ padding: '0 16px' }} onClick={() => setOpen(true)}>＋ ミッションを足す</button>}
+        </div>
         {list.map((m) => (
           <div key={m.id} className="row g10 line-item" style={{ minHeight: 'var(--tap-lg)', padding: '6px 0', flexWrap: 'wrap' }}>
             <span className="grow stack g2" style={{ minWidth: 200 }}>
@@ -105,7 +111,7 @@ export function MissionsAdmin() {
                 <button type="button" className="btn btn-outline" style={{ padding: '0 14px' }} onClick={() => setConfirmId(null)}>やめる</button>
               </span>
             ) : (
-              <button type="button" className="btn btn-danger-outline" style={{ padding: '0 14px' }} onClick={() => setConfirmId(m.id)}>消す…</button>
+              <button type="button" className="btn btn-quiet-danger" style={{ padding: '0 12px' }} onClick={() => setConfirmId(m.id)}>消す…</button>
             )}
           </div>
         ))}
@@ -270,7 +276,7 @@ function MemberBody({ d, p }: { d: AdminView; p: AdminView['participants'][numbe
         <h2 className="h-card">達成の履歴 {H.rows.length}件<span className="t-sm t-sub" style={{ fontWeight: 400 }}>　見出しを押すと並べかわります</span></h2>
         {H.rows.length > 0 && <SortTable rows={H.rows.map((r, i) => ({ ...r, i }))} cols={histCols} initial={{ key: 'at', desc: true }} caption="達成の履歴" rowKey={(r) => String(r.i)} />}
       </section>
-      {H.sample && <p className="note-warn t-sm" style={{ padding: '6px 12px' }}>見本：履歴と{POINT_NAME}の移り変わりは、形を見るための見本です。本物は Supabase の admin_member_history() から取ります</p>}
+      {H.sample && <p className="admin-note">見本：履歴と{POINT_NAME}の移り変わりは、形を見るための見本です。本物は Supabase の admin_member_history() から取ります</p>}
       <p className="t-xs t-sub">管理者だけが見られる画面です。本人のマイページを読むだけで、ここからは直せません。</p>
     </div>
   );
