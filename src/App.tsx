@@ -8,6 +8,7 @@ import { BottomNav, Sidebar } from './components/Navigation';
 import { Drawer } from './components/Drawer';
 import { Toast } from './components/Toast';
 import { EntryRefBadge } from './components/EntryRefBadge';
+import { KittenLayer } from './components/KittenLayer';
 import { ConfirmOpenDialog, DeleteDialog, SurveyDialog, TutorialDialog } from './dialogs/Dialogs';
 import { HomeScreen } from './screens/HomeScreen';
 import { MissionsScreen } from './screens/MissionsScreen';
@@ -64,6 +65,7 @@ export default function App() {
         <Toast />
       </div>
       <EntryRefBadge />
+      <KittenLayer />
     </div>
   );
 }

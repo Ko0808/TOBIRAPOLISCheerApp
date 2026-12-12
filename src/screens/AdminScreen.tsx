@@ -1,139 +1,104 @@
 // 管理画面（デモ）。管理者のときだけ、メニューのマイページの下に「管理」のタブが増えて入れる。
-// 数字と人はすべて仮（data/mock/mock_admin.json）。本番は Ko船長の部品から admin_stats() と admin_participants() の結果を受け取って並べる。
-import type { ComponentType } from 'react';
+// 数と人は、Supabase の admin_stats() と admin_participants() から取る（hooks/useAdminData.ts）。取れないときは仮のデータ（mock_admin.json）。
+// お礼の承認はまだ仮（thanks の表と関数は未作成）。
+import { useState, type ComponentType } from 'react';
 import { useApp } from '../state/AppContext';
 import { mockAdmin, mockStats } from '../data';
-import { fmt } from '../logic/format';
 import type { AdminTab, PeopleFilter } from '../types';
-import { Bar, Tabs } from '../components/parts';
+import { Tabs } from '../components/parts';
+import { useAdminData, type AdminView } from '../hooks/useAdminData';
+import { EventsAdmin, MemberPage, MissionsAdmin } from './AdminPanes';
+import { Insights } from './AdminInsights';
 import { Icon } from '../components/Icon';
 
 const A = mockAdmin;
-const pct = (n: number, d: number) => (d > 0 ? Math.round((n / d) * 100) : 0) + '%';
-const refLabel = (r: string) => A.entries.find((e) => e.ref === r)?.label || '入口なし';
 
-function Overview() {
-  const { act } = useApp();
-  const S = A.summary;
-  const openMax = Math.max(...A.entries.map((e) => e.opened));
-  const depthMax = Math.max(...A.depth.map((d) => d.n));
-  const kpis = [
-    { label: '開いた人', v: fmt(S.opened), note: '仮IDが付いた人の数' },
-    { label: '仮IDのまま', v: fmt(S.anon), note: '開いた人の' + pct(S.anon, S.opened) },
-    { label: 'Googleでつないだ人', v: fmt(S.google), note: '開いた人の' + pct(S.google, S.opened) },
-    { label: '達成の数', v: fmt(S.achievements), note: 'お礼を送った ' + S.thanks + '件' },
-  ];
-  return (
-    <div className="stack g14">
-      <div className="grid-kpi">
-        {kpis.map((k) => (
-          <div key={k.label} className="card kpi">
-            <span className="t-sm t-sub">{k.label}</span>
-            <span className="kpi-num">{k.v}</span>
-            <span className="t-sm t-sub">{k.note}</span>
-          </div>
-        ))}
-      </div>
-      <div className="grid-hero">
-        <section className="card stack g8 pad">
-          <h2 className="h-card">入口ごとの人数</h2>
-          <div className="row t-sm t-sub" style={{ gap: 14 }}>
-            <span><span className="sw c-a" /> 開いた人</span>
-            <span><span className="sw c-c" /> うちGoogleでつないだ人</span>
-          </div>
-          {A.entries.map((e) => (
-            <div key={e.ref || 'none'} className="stack g2">
-              <div className="spread t-md">
-                <span>{e.ref ? <span className="ref-tag">{e.ref}</span> : null}{e.label}</span>
-                <span className="t-bold t-nowrap">{e.opened}人 <span className="t-sub" style={{ fontWeight: 400 }}>／ {e.google}人</span></span>
-              </div>
-              <div className="cross-bar">
-                <div style={{ width: pct(e.opened, openMax) }}>
-                  <div className="c-c" style={{ width: pct(e.google, e.opened) }} />
-                  <div className="c-a" style={{ flex: 1 }} />
-                </div>
-              </div>
-            </div>
-          ))}
-          <div className="t-xs t-sub">入口は最初に開いたときの ?ref=（A〜D）で数えます。</div>
-        </section>
-        <section className="card stack g8 pad">
-          <h2 className="h-card">どこまで関わったか</h2>
-          {A.depth.map((d) => (
-            <div key={d.label} className="stack g2">
-              <div className="spread t-md"><span>{d.label}</span><span className="t-bold">{d.n}人</span></div>
-              <Bar w={pct(d.n, depthMax)} />
-            </div>
-          ))}
-          <div className="t-xs t-sub">1人を一番深い関わり方で数えます。</div>
-          <button type="button" className="btn btn-outline-accent self-start" style={{ padding: '0 14px', marginTop: 4 }} onClick={() => act.go('data')}>くわしいデータを見る ›</button>
-        </section>
-      </div>
-    </div>
-  );
-}
+const DEPTHS = ['開いただけ', '応援', '参加', '制作'];   // 関わりの深さ（浅い順）
+type PSort = 'ach' | 'last' | 'name' | 'depth';
 
-function People() {
+/** 「12/9」のような日付を、並べかえ用の数にする */
+const dayNum = (s: string) => { const m = /(\d+)\/(\d+)/.exec(s); return m ? Number(m[1]) * 100 + Number(m[2]) : 0; };
+
+function People({ d }: { d: AdminView }) {
   const { st, act } = useApp();
+  const [sort, setSort] = useState<PSort>('ach');
+  const all = d.participants;
+  const refLabel = (r: string) => d.entries.find((e) => e.ref === r)?.label || '入口なし';
   const q = st.pQuery.trim();
-  const rows = A.participants.filter((p) =>
+  const rows = all.filter((p) =>
     (st.pFilter === 'all' || (st.pFilter === 'google' ? p.google : !p.google)) && (!q || (p.name + p.want + p.title).includes(q)),
   );
-  const filters: { key: PeopleFilter; label: string }[] = [
-    { key: 'all', label: 'すべて ' + A.participants.length },
-    { key: 'google', label: 'Googleでつないだ ' + A.participants.filter((p) => p.google).length },
-    { key: 'anon', label: '仮IDのまま ' + A.participants.filter((p) => !p.google).length },
+  const depthOf = (p: { depth: string }) => Math.max(0, DEPTHS.indexOf(p.depth));
+  const sorted = [...rows].sort((a, b) =>
+    sort === 'ach' ? b.ach - a.ach : sort === 'last' ? dayNum(b.last) - dayNum(a.last)
+      : sort === 'depth' ? depthOf(b) - depthOf(a) || b.ach - a.ach : a.name.localeCompare(b.name, 'ja'));
+  const maxAch = Math.max(1, ...all.map((p) => p.ach));
+  const filters: { key: PeopleFilter; label: string; n: number }[] = [
+    { key: 'all', label: 'すべて', n: all.length },
+    { key: 'google', label: 'Googleでつないだ', n: all.filter((p) => p.google).length },
+    { key: 'anon', label: '仮IDのまま', n: all.filter((p) => !p.google).length },
   ];
   return (
     <div className="stack g12">
       <div className="row g8" style={{ flexWrap: 'wrap' }}>
         <div role="group" aria-label="絞りこみ" className="row g6" style={{ flexWrap: 'wrap' }}>
           {filters.map((f) => (
-            <button key={f.key} type="button" className="pill" aria-pressed={st.pFilter === f.key} onClick={() => act.set({ pFilter: f.key })}>{f.label}</button>
+            <button key={f.key} type="button" className="pill" aria-pressed={st.pFilter === f.key} onClick={() => act.set({ pFilter: f.key })}>
+              {f.label} <b>{f.n}</b>
+            </button>
           ))}
         </div>
-        <label className="search push">
+        <label className="row g6 t-sm t-sub push">並べかえ
+          <select className="select select-pill" value={sort} onChange={(e) => setSort(e.target.value as PSort)}>
+            <option value="ach">達成の多い順</option>
+            <option value="depth">関わりの深い順</option>
+            <option value="last">最近開いた順</option>
+            <option value="name">名前順</option>
+          </select>
+        </label>
+        <label className="search">
           <Icon name="search" size={18} color="var(--c-sub)" />
           <span className="sr-only">名前や関わりたいことでさがす</span>
-          <input type="search" value={st.pQuery} placeholder="名前・関わりたいこと" onChange={(e) => act.set({ pQuery: e.target.value })} />
+          <input type="search" value={st.pQuery} placeholder={d.live ? '名前' : '名前・関わりたいこと'} onChange={(e) => act.set({ pQuery: e.target.value })} />
         </label>
       </div>
-      <div className="card table-wrap">
-        <table className="ptable">
-          <thead>
-            <tr>
-              <th scope="col">表示名</th>
-              <th scope="col">ログイン</th>
-              <th scope="col">入口</th>
-              <th scope="col" className="num">達成</th>
-              <th scope="col">深さ</th>
-              <th scope="col">称号</th>
-              <th scope="col">声かけ</th>
-              <th scope="col">関わりたいこと</th>
-              <th scope="col">最後に開いた日</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((p) => (
-              <tr key={p.id} className={p.google ? '' : 'anon'}>
-                <th scope="row">{p.name}</th>
-                <td><span className={'status ' + (p.google ? 'ok' : 'sub')}>{p.google ? 'Google' : '仮ID'}</span></td>
-                <td>{p.ref ? <span className="ref-tag" title={refLabel(p.ref)}>{p.ref}</span> : <span className="t-sub">—</span>}</td>
-                <td className="num">{p.ach}</td>
-                <td>{p.depth}</td>
-                <td>{p.title || <span className="t-sub">—</span>}</td>
-                <td>{p.contact ? 'してほしい' : <span className="t-sub">—</span>}</td>
-                <td>{p.want || <span className="t-sub">—</span>}</td>
-                <td className="t-nowrap">{p.last}</td>
-              </tr>
-            ))}
-            {rows.length === 0 && (
-              <tr><td colSpan={9} className="t-sub" style={{ textAlign: 'center', padding: 20 }}>当てはまる人はいません</td></tr>
-            )}
-          </tbody>
-        </table>
+      <div className="card">
+      <div className="person person-head" aria-hidden="true">
+        <span /><span>参加者</span><span>関わりたいこと</span><span>深さ</span><span>達成</span><span>最後に開いた</span><span />
       </div>
-      <div className="t-xs t-sub">仮IDの人は名前が無いので、IDの頭4文字で出します。表示名と連絡先は、Googleでつないだ人だけが持ちます。</div>
+      <ul className="people-list" aria-label={'参加者 ' + sorted.length + '人'}>
+        {sorted.map((p) => {
+          const dep = depthOf(p);
+          return (
+            <li key={p.id}><button type="button" className={'person' + (p.google ? '' : ' anon')} onClick={() => act.openMember(p.id)}
+              aria-label={`${p.name}、${p.google ? 'Googleでつないだ人' : '仮IDの人'}、${p.ref ? refLabel(p.ref) + 'から' : '入口なし'}${!d.live && p.title ? '、称号 ' + p.title : ''}${!d.live && p.want ? '、関わりたいこと ' + p.want : ''}、深さ ${p.depth}、達成 ${p.ach}回、最後に開いた日 ${p.last}。まとめを開く`}>
+              <span className="person-av" aria-hidden="true">{p.google ? p.name.replace(/^メンバー/, '').charAt(0) : '?'}</span>
+              <span className="person-main">
+                <span className="person-name">{p.name}</span>
+                <span className="person-sub">
+                  <span className={'status ' + (p.google ? 'ok' : 'sub')}>{p.google ? 'Google' : '仮ID'}</span>
+                  <span>{p.ref ? refLabel(p.ref) + 'から' : '入口なし'}</span>
+                  {!d.live && p.title && <span>・{p.title}</span>}
+                </span>
+              </span>
+              <span className="person-want" title={p.want || undefined}>{!d.live && p.want ? p.want : <span className="t-sub">—</span>}</span>
+              <span className="person-depth" title={'関わりの深さ ' + p.depth}>
+                <span className="dots" aria-hidden="true">{DEPTHS.map((_, i) => <i key={i} className={i <= dep ? 'on' : ''} />)}</span>
+                <span className="t-xs t-sub">{p.depth}</span>
+              </span>
+              <span className="person-ach">
+                <b>{p.ach}</b>
+                <span className="mini-bar" aria-hidden="true"><span style={{ width: Math.round((p.ach / maxAch) * 100) + '%' }} /></span>
+              </span>
+              <span className="person-last t-sm t-sub">{p.last}</span>
+              <span className="person-go" aria-hidden="true">›</span>
+            </button></li>
+          );
+        })}
+        {sorted.length === 0 && <li className="t-sub" style={{ textAlign: 'center', padding: 20 }}>当てはまる人はいません</li>}
+      </ul>
+      </div>
+      <p className="admin-note">押すとその人のまとめページが開きます。仮IDの人は名前が無いので、IDの頭4文字で出します。{d.live ? '称号と関わりたいことは、マイページの項目ができたら足します。' : '表示名と連絡先は、Googleでつないだ人だけが持ちます。'}</p>
     </div>
   );
 }
@@ -143,11 +108,13 @@ function ThanksApprove() {
   const waiting = A.approvals.filter((a) => !st.approved[a.id]).length;
   return (
     <div className="stack g12">
-      <div className="t-md t-sub">手伝いを確かめて承認すると、本人に定型のお礼の通知が届きます。ことばを書く欄はありません。</div>
-      <div className="card thanks-preview">
-        <span className="t-xs t-sub">届く通知（定型）</span>
-        <span className="t-bold">{A.thanksTemplate}</span>
-      </div>
+      <div className="t-md t-sub">手伝いを確かめて承認すると、本人にお礼の通知が届きます。通知の文は下で書きかえられます（全員に同じ文。1人ずつの文は書きません）。</div>
+      <section className="card stack g8 pad">
+        <label htmlFor="thanks-text" className="h-card">届く通知の文</label>
+        <textarea id="thanks-text" className="textarea" rows={2} maxLength={120} value={st.thanksText} onChange={(e) => act.set({ thanksText: e.target.value })} />
+        <div className="spread t-xs t-sub"><span>承認するとこの文がそのまま届きます。名前は入りません。</span><span>{st.thanksText.length}/120</span></div>
+        {st.thanksText !== A.thanksTemplate && <button type="button" className="btn btn-outline self-start" style={{ padding: '0 14px' }} onClick={() => act.set({ thanksText: A.thanksTemplate })}>元の文に戻す</button>}
+      </section>
       <section className="card stack pad">
         <h2 className="h-card" style={{ marginBottom: 4 }}>承認待ち {waiting}件</h2>
         {A.approvals.map((a) => {
@@ -192,42 +159,49 @@ function Codes() {
         </select>
       </section>
       <section className="card stack g8 pad">
-        <h2 className="h-card">お知らせとご意見</h2>
+        <h2 className="h-card">お知らせを出す</h2>
+        <label className="stack g4"><span className="label">見出し</span>
+          <input className="input" maxLength={40} value={st.noticeTitle} onChange={(e) => act.set({ noticeTitle: e.target.value })} /></label>
+        <label className="stack g4"><span className="label">本文</span>
+          <textarea className="textarea" rows={3} maxLength={300} value={st.noticeBody} onChange={(e) => act.set({ noticeBody: e.target.value })} /></label>
         <div className="row g8" style={{ flexWrap: 'wrap' }}>
-          <button type="button" className="btn btn-outline" style={{ padding: '0 14px' }} onClick={act.postNotice}>見本のお知らせを出す</button>
-          <span className="t-md t-sub">届いたご意見 {st.opCount}件</span>
+          <button type="button" className="btn btn-primary" style={{ padding: '0 16px' }} disabled={!st.noticeTitle.trim()} onClick={act.postNotice}>{st.extraNotice ? 'この文で出し直す' : 'お知らせを出す'}</button>
+          <span className="t-md t-sub">右上のベルのお知らせに、先頭で出ます。届いたご意見 {st.opCount}件</span>
         </div>
       </section>
     </div>
   );
 }
 
-const PANES: Record<AdminTab, ComponentType> = { overview: Overview, people: People, thanks: ThanksApprove, codes: Codes };
+const PANES: Record<AdminTab, ComponentType<{ d: AdminView }>> = { overview: Insights, people: People, missions: MissionsAdmin, events: EventsAdmin, thanks: ThanksApprove, codes: Codes };
 
 export function AdminScreen() {
   const { st, act } = useApp();
+  const d = useAdminData(st.logged && st.admin);
   if (!st.logged || !st.admin) {
     return <div className="panel pad">管理者だけが見られる画面です。</div>;
   }
   const waiting = A.approvals.filter((a) => !st.approved[a.id]).length;
   const Pane = PANES[st.adminTab];
   return (
-    <div className="stack g14">
-      <div className="row g8" style={{ flexWrap: 'wrap' }}>
-        <span className="note-warn" style={{ padding: '4px 12px' }}>デモ：数字と人はすべて仮です（{A.summary.week}）</span>
-      </div>
+    <div className="stack g10 admin">
+      <div className="admin-top">
       <Tabs<AdminTab>
         label="管理画面の中身"
         value={st.adminTab}
-        onPick={(k) => act.set({ adminTab: k })}
+        onPick={(k) => act.set({ adminTab: k, memberId: null })}
         tabs={[
-          { key: 'overview', label: '概要' },
+          { key: 'overview', label: '概要とデータ' },
           { key: 'people', label: '参加者一覧' },
+          { key: 'missions', label: 'ミッション' },
+          { key: 'events', label: 'イベント' },
           { key: 'thanks', label: waiting > 0 ? 'お礼の承認（' + waiting + '）' : 'お礼の承認' },
           { key: 'codes', label: 'コードとお知らせ' },
         ]}
       />
-      <Pane />
+        <span className="demo-chip">{d.live ? '概要と参加者一覧は本物の数です。ミッション、イベント、お礼の承認、コードはまだ仮です' : 'デモ：数字と人はすべて仮です（' + A.summary.week + '）'}</span>
+      </div>
+      {st.adminTab === 'people' && st.memberId ? <MemberPage d={d} /> : <Pane d={d} />}
     </div>
   );
 }

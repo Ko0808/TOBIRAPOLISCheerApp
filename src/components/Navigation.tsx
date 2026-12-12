@@ -5,6 +5,8 @@ import { ADMIN_NAV, NAV_DEFS, NAV_OF_VIEW, POINT_NAME, APP_NAME_SHORT } from '..
 import { fmt } from '../logic/format';
 import { Icon } from './Icon';
 import { Bar } from './parts';
+import { useShownPoints } from '../hooks/useShownPoints';
+import { rewardLines } from '../logic/ranking';
 
 function useNavKey() {
   const { st } = useApp();
@@ -25,7 +27,7 @@ export function BottomNav() {
       {defs.map((n) => {
         const on = cur === n.key;
         return (
-          <button key={n.key} type="button" className={'bnav-btn' + (n.key === 'admin' ? ' is-admin' : '')} aria-current={on ? 'page' : undefined} onClick={() => act.navPick(n.key)}>
+          <button key={n.key} type="button" data-kit-target={n.key === 'mypage' ? 'mypage' : undefined} className={'bnav-btn' + (n.key === 'admin' ? ' is-admin' : '')} aria-current={on ? 'page' : undefined} onClick={() => act.navPick(n.key)}>
             <Icon name={n.icon} color={on ? 'var(--c-icon-on)' : 'var(--c-icon)'} />
             <span>{n.label}</span>
           </button>
@@ -36,10 +38,12 @@ export function BottomNav() {
 }
 
 export function Sidebar() {
-  const { st, act, reward } = useApp();
+  const { st, act } = useApp();
   const cur = useNavKey();
   const defs = useNavDefs();
   const min = st.sideMin;
+  const shownPt = useShownPoints(st.pt);
+  const shown = rewardLines(shownPt);
   return (
     <aside className={'side' + (min ? ' min' : '')} aria-label="左のメニュー">
       <div className="side-top">
@@ -68,6 +72,7 @@ export function Sidebar() {
               key={n.key}
               type="button"
               className={'side-nav-btn' + (n.key === 'admin' ? ' is-admin' : '')}
+              data-kit-target={n.key === 'mypage' ? 'mypage' : undefined}
               aria-current={on ? 'page' : undefined}
               aria-label={min ? n.label : undefined}
               title={min ? n.label : undefined}
@@ -80,13 +85,13 @@ export function Sidebar() {
         })}
       </nav>
       {min ? null : st.logged ? (
-        <button type="button" className="side-card" onClick={() => act.go('rewards')}>
+        <button type="button" className="side-card" data-kit-target="points" onClick={() => act.go('rewards')}>
           <span className="t-md t-sub">{st.name}さん</span>
           <span className="t-bold t-nowrap" style={{ fontSize: 'var(--fs-3xl)', letterSpacing: '0.02em' }}>
-            {st.pointsStatus === 'ready' ? fmt(st.pt) : '—'} <span className="t-sm t-point">{POINT_NAME}</span>
+            {st.pointsStatus === 'ready' ? fmt(shownPt) : '—'} <span className="t-sm t-point">{POINT_NAME}</span>
           </span>
-          <Bar w={reward.barW} accent />
-          <span className="t-sm t-sub">次の節目 {reward.nextLineText}　報酬を見る ›</span>
+          <Bar w={shown.barW} accent />
+          <span className="t-sm t-sub">次の節目 {shown.nextLineText}　報酬を見る ›</span>
         </button>
       ) : (
         <div className="side-card" style={{ gap: 10 }}>

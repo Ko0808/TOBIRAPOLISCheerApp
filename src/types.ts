@@ -70,7 +70,7 @@ export type View =
   | 'account' | 'settings' | 'notices' | 'admin' | 'data' | 'rewards' | 'login' | 'contact';
 
 export type NavKey = 'home' | 'missions' | 'events' | 'ranking' | 'mypage' | 'admin';
-export type AdminTab = 'overview' | 'people' | 'thanks' | 'codes';
+export type AdminTab = 'overview' | 'people' | 'missions' | 'events' | 'thanks' | 'codes';
 export type PeopleFilter = 'all' | 'google' | 'anon';
 /** 連携の種類。ログインに使うのは Google だけ（X はミッションの確認用の連携、Discord は提出後） */
 export type LoginVia = 'X' | 'Google' | 'Discord';
@@ -97,7 +97,7 @@ export interface AppState {
   pendingId: string | null;
   mtab: 'main' | 'daily';
   span: Span;
-  rtab: 'member' | 'mission';
+  rtab: 'member' | 'mission' | 'timeline';
   rkind: 'pt' | 'count';
   filter: Filter;
   sort: SortKey;
@@ -136,10 +136,18 @@ export interface AppState {
   issued: string;
   readAll: boolean;
   extraNotice: boolean;
+  /** 管理画面で書きかえる通知文（デモ。保存しない） */
+  thanksText: string;
+  noticeTitle: string;
+  noticeBody: string;
   history: HistoryItem[];
   /** PC の左のメニューを細くたたんでいるか */
   sideMin: boolean;
   adminTab: AdminTab;
   pFilter: PeopleFilter;
   pQuery: string;
+  /** 管理画面で開いている参加者（その人のマイページを見る） */
+  memberId: string | null;
+  /** 管理画面でミッションやイベントを足し引きした回数（画面を描き直すため） */
+  rev: number;
 }

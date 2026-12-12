@@ -5,6 +5,7 @@ import type { MissionView } from '../types';
 import { Bar } from '../components/parts';
 import { MissionReport } from './MissionReport';
 import { EVENT_CODE_MISSION_ID } from '../logic/missions';
+import { Timeline } from '../components/Timeline';
 
 export function MissionDetail({ m }: { m: MissionView }) {
   const { act, st, wide } = useApp();
@@ -45,6 +46,7 @@ export function MissionDetail({ m }: { m: MissionView }) {
       )}
       <MissionReport m={m} />
       {m.isFull && <div className="note-ok">✓ {m.fullText}</div>}
+      <Timeline missionId={m.id} title="このミッションのみんなの達成" catCount={m.n + (st.count[m.id] || 0)} catLabel="このミッションの達成の数" limit={5} />
     </section>
   );
 }

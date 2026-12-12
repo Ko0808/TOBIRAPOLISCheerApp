@@ -1,13 +1,15 @@
 // 画面の操作（押したときの動き）。状態の読み書きだけで、React には依存しない。
 // get で今の状態を読み、set で一部を書きかえる。ほかの枠組みでも get/set を渡せば動く。
 import type { AppState, LoginVia, Mission, NavKey, View } from '../types';
-import { mockMissions } from '../data';
+import { mockEvents, mockMissions } from '../data';
+import type { MockEvent } from '../data';
 import { POINT_NAME } from '../logic/constants';
 import { fmt, nowLabel } from '../logic/format';
 import { decorate, EVENT_CODE_MISSION_ID, startProgress } from '../logic/missions';
 import { initialState, SIDE_MIN_KEY } from './initialState';
 import { PointsApiError, type createPointsApi, type PointAward } from '../firebase/points-api';
 import { supabase } from '../supabase/client';
+import { kittenBus } from '../logic/kitten';
 
 type Get = () => AppState;
 type Set = (patch: Partial<AppState>) => void;
@@ -69,6 +71,7 @@ export function createActions(get: Get, set: Set, isWide: () => boolean, backend
       const st = get();
       if (st.accountId !== accountId || !st.logged) return;
       pointsRequest += 1;
+      if (result.awardedNow) kittenBus.launch(result.balance - st.pt);   // 子猫が箱に届いたところで数が増える
       set({
         pt: result.balance, pointsStatus: 'ready',
         count: { ...st.count, [id]: 1 },
@@ -99,6 +102,7 @@ export function createActions(get: Get, set: Set, isWide: () => boolean, backend
     const count = { ...st.count, [m.id]: (st.count[m.id] || 0) + times };
     const stage = { ...st.stage, [m.id]: '' };
     const g = m.pt * times;
+    kittenBus.launch(g);   // 達成1回につき子猫を1匹。箱に届いたところで数が増える
     const history = [{ t: nowLabel(), title: label || m.title, pt: fmt(g) }, ...st.history];
     return { count, stage, pt: st.pt + g, todayGain: st.todayGain + g, history, code: '', url: '', op: '', toast: '+' + fmt(g) + POINT_NAME + '　' + (label || m.title) };
   }
@@ -190,6 +194,7 @@ export function createActions(get: Get, set: Set, isWide: () => boolean, backend
     const changed = st.accountId !== account.id;
     if (changed || (st.logged && !account.verified)) {
       pointsRequest += 1;
+      if (changed) set({ admin: false, adminTab: 'overview', memberId: null });   // 別の人に替わったら管理者の表示を戻す
       set({ pt: 0, history: [], count: {}, stage: {}, pointsStatus: 'loading', code: '', codeError: '', codePending: false });
     }
     set({
@@ -204,6 +209,23 @@ export function createActions(get: Get, set: Set, isWide: () => boolean, backend
 
   return {
     set,
+    get,
+    // 管理画面のミッションとイベントの足し引き（デモ。この画面の中だけで、保存はしない）
+    addMission: (m: Mission) => { mockMissions.push(m); set({ rev: get().rev + 1, toast: 'ミッション「' + m.title + '」を足しました（デモ、保存はしません）' }); },
+    removeMission: (id: string) => {
+      const i = mockMissions.findIndex((m) => m.id === id);
+      if (i < 0) return;
+      const [m] = mockMissions.splice(i, 1);
+      const s = get();
+      set({ rev: s.rev + 1, sel: s.sel === id ? null : s.sel, toast: 'ミッション「' + m.title + '」を消しました（デモ、保存はしません）' });
+    },
+    addEvent: (e: MockEvent) => { mockEvents.events.push(e); mockEvents.events.sort((a, b) => a.d - b.d); set({ rev: get().rev + 1, toast: 'イベント「' + e.title + '」を足しました（デモ、保存はしません）' }); },
+    removeEvent: (idx: number) => {
+      if (mockEvents.events.length <= 1) { set({ toast: '最後の1件は消せません（ホームの「次のイベント」に使うため）' }); return; }
+      const [e] = mockEvents.events.splice(idx, 1);
+      if (e) set({ rev: get().rev + 1, toast: 'イベント「' + e.title + '」を消しました（デモ、保存はしません）' });
+    },
+    openMember: (id: string | null) => set({ memberId: id }),
     go,
     openMission,
     challenge,
@@ -257,7 +279,7 @@ export function createActions(get: Get, set: Set, isWide: () => boolean, backend
     saveName: () => { const v = (get().nameDraft || '').trim(); if (v) set({ name: v, toast: '表示名を「' + v + '」に変えました' }); },
     pickAvatar: (f: File | undefined) => { if (f) { try { set({ avatar: URL.createObjectURL(f), toast: 'アイコンを変えました' }); } catch { /* 失敗しても続ける */ } } },
     doDelete: () => set(initialState()),
-    approve: (id: string) => set({ approved: { ...get().approved, [id]: true }, toast: '承認しました。本人に定型のお礼の通知が届きます（デモ）' }),
+    approve: (id: string) => set({ approved: { ...get().approved, [id]: true }, toast: '承認しました。本人にお礼の通知が届きます（デモ）' }),
     toggleSide: () => {
       const v = !get().sideMin;
       try { localStorage.setItem(SIDE_MIN_KEY, v ? '1' : '0'); } catch { /* 残せなくても続ける */ }

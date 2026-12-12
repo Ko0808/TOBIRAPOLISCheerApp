@@ -12,6 +12,7 @@ import { firebaseAuth } from '../firebase/client';
 import { createPointsApi } from '../firebase/points-api';
 import { oauthCallbackError, supabase } from '../supabase/client';
 import { createSupabasePointsApi } from '../supabase/points-api';
+import { adminApi } from '../supabase/admin';
 import { readEntryRef } from '../logic/entryRef';
 
 interface AppCtx {
@@ -110,6 +111,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (pendingId) { act.set({ pendingId, view: 'login' }); sessionStorage.removeItem('tobira.pendingMission'); }
       act.syncAccount({ id: user.id, name: user.user_metadata.full_name || '応援メンバー', email: user.email || '',
         verified: true, avatar: user.user_metadata.avatar_url || '', via: 'Google' });
+      // 管理者名簿に載っている人だけ「管理」タブを出す（is_admin が無い・失敗したときは出さない）
+      const uid = user.id;
+      void adminApi?.isAdmin().then((ok) => { if (ok && act.get().accountId === uid) act.set({ admin: true }); });
     });
     void startSupabaseSession().catch(() => act.toast('接続できませんでした。時間をおいて再読み込みしてください。'));
     return () => subscription.unsubscribe();
