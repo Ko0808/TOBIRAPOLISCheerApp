@@ -9,6 +9,7 @@ import { decorate, EVENT_CODE_MISSION_ID, startProgress } from '../logic/mission
 import { initialState, SIDE_MIN_KEY } from './initialState';
 import { PointsApiError, type createPointsApi, type PointAward } from '../firebase/points-api';
 import { supabase } from '../supabase/client';
+import { kittenBus } from '../logic/kitten';
 
 type Get = () => AppState;
 type Set = (patch: Partial<AppState>) => void;
@@ -70,6 +71,7 @@ export function createActions(get: Get, set: Set, isWide: () => boolean, backend
       const st = get();
       if (st.accountId !== accountId || !st.logged) return;
       pointsRequest += 1;
+      if (result.awardedNow) kittenBus.launch(result.balance - st.pt);   // 子猫が箱に届いたところで数が増える
       set({
         pt: result.balance, pointsStatus: 'ready',
         count: { ...st.count, [id]: 1 },
@@ -100,6 +102,7 @@ export function createActions(get: Get, set: Set, isWide: () => boolean, backend
     const count = { ...st.count, [m.id]: (st.count[m.id] || 0) + times };
     const stage = { ...st.stage, [m.id]: '' };
     const g = m.pt * times;
+    kittenBus.launch(g);   // 達成1回につき子猫を1匹。箱に届いたところで数が増える
     const history = [{ t: nowLabel(), title: label || m.title, pt: fmt(g) }, ...st.history];
     return { count, stage, pt: st.pt + g, todayGain: st.todayGain + g, history, code: '', url: '', op: '', toast: '+' + fmt(g) + POINT_NAME + '　' + (label || m.title) };
   }

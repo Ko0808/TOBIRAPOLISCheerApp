@@ -489,3 +489,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 @media (max-width: 600px) { .mcal-cell { min-height: 56px; } .mcal-ev { font-size: 0; height: 6px; padding: 0; } }
 .ev-time { width: 150px; }
 .ev-form { border-top: 1px solid var(--c-line); padding-top: 10px; }
+
+/* 達成のたびに出る子猫（KittenLayer） */
+.kit-layer{position:fixed;inset:0;pointer-events:none;z-index:200;overflow:hidden}
+.kit-runner{position:absolute;left:0;top:0;width:60px;height:50px;will-change:transform,opacity;transform-origin:50% 50%}
+.kit-runner .kit{display:block;width:100%;height:100%}

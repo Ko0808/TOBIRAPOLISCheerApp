@@ -5,12 +5,16 @@ import { fmt } from '../logic/format';
 import { mockNotices } from '../data';
 import { Icon } from './Icon';
 import { Bar } from './parts';
+import { useShownPoints } from '../hooks/useShownPoints';
+import { rewardLines } from '../logic/ranking';
 
 export function Header() {
-  const { st, act, wide, start, reward } = useApp();
+  const { st, act, wide, start } = useApp();
   const unread = st.readAll ? 0 : mockNotices.notices.length + (st.extraNotice ? 1 : 0);
   const showStart = st.logged && !st.connected && !start.clear && ['home', 'missions', 'detail', 'ranking', 'mypage', 'events'].includes(st.view);
-  const pointText = st.pointsStatus === 'ready' ? fmt(st.pt) : '—';
+  const shownPt = useShownPoints(st.pt);
+  const shown = rewardLines(shownPt);   // 子猫がマイページに届いたところで増える
+  const pointText = st.pointsStatus === 'ready' ? fmt(shownPt) : '—';
   const ring = `conic-gradient(var(--c-accent) 0 ${Math.round((start.done / start.total) * 360)}deg, var(--c-track) 0)`;
   return (
     <header className="hdr">
@@ -23,7 +27,7 @@ export function Header() {
               <span className="hdr-pt-num">{pointText}</span>
               <span className="hdr-pt-name">{POINT_NAME}</span>
             </span>
-            <Bar w={reward.barW} thin />
+            <Bar w={shown.barW} thin />
           </button>
         ) : (
           <div className="grow stack g2">
