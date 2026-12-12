@@ -4,6 +4,7 @@ import { memberRanking, missionRanking } from '../logic/ranking';
 import { mockMissions } from '../data';
 import type { Span } from '../types';
 import { BackButton, Bar, Tabs } from '../components/parts';
+import { Timeline } from '../components/Timeline';
 
 const BADGES = ['var(--c-rank-1)', 'var(--c-rank-2)', 'var(--c-rank-3)'];
 
@@ -65,6 +66,7 @@ export function RankingScreen() {
           ))}
         </div>
       )}
+      <Timeline title="みんなの達成" catCount={mr.total} catLabel="みんなの達成の数" />
       <p className="t-sm t-sub">名前と数字は仮の値です。</p>
     </div>
   );

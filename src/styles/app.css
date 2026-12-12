@@ -494,3 +494,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .kit-layer{position:fixed;inset:0;pointer-events:none;z-index:200;overflow:hidden}
 .kit-runner{position:absolute;left:0;top:0;width:60px;height:50px;will-change:transform,opacity;transform-origin:50% 50%}
 .kit-runner .kit{display:block;width:100%;height:100%}
+.kit-yard-wrap{display:flex;flex-direction:column;gap:6px}
+.kit-yard{position:relative;overflow:hidden;border-radius:var(--r-card);background:linear-gradient(to bottom,transparent 0,transparent calc(100% - 10px),var(--c-track) calc(100% - 10px))}
+.kit-yard-cat{position:absolute;left:0;bottom:6px;will-change:transform;transform-origin:50% 100%}
+.kit-yard-cat .kit{display:block;width:100%;height:100%}
+.timeline{display:flex;flex-direction:column}
+.timeline-row{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:8px 0;border-top:1px solid var(--c-line)}
+.timeline-row:first-child{border-top:0}
+.timeline-row.me{box-shadow:inset 3px 0 0 var(--c-accent);padding-left:10px}

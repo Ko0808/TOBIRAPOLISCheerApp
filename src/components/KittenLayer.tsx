@@ -3,11 +3,13 @@
 // 届いたときに預かっていたポイントを返すので、箱の数はそこで増える。続けて達成したら順に出る。
 // 動きを減らす設定のときは出さず、ポイントはすぐ増える。
 import { useEffect, useRef } from 'react';
-import { KIT_COLORS, KIT_DEFS, KIT_WALK, kittenBus, poseKit } from '../logic/kitten';
+import { KIT_DEFS, kittenBus, makeKit, poseKit } from '../logic/kitten';
+import { isWideNow } from '../hooks/useIsWide';
 
 const W = 60, H = 50;            // 画面での猫の大きさ（px）
 const T_POP = 520, T_JUMP = 600; // 飛び出す・飛びこむ時間（ms）
 const SPEED = 0.36;              // 歩く速さ（px/ms）
+const T_HOP = 430, HOP_H = 34;   // PC で跳ねる1回の時間（ms）と高さ（px）
 const ease = (t: number) => 1 - Math.pow(1 - t, 3);
 const easeIn = (t: number) => t * t;
 
@@ -58,14 +60,9 @@ export function KittenLayer() {
       const B = fromRect ?? new DOMRect(vw / 2 - 40, vh / 2 - 20, 80, 40);
       const T = target.getBoundingClientRect();
 
-      const el = document.createElement('div');
-      el.className = 'kit-runner';
-      el.innerHTML = KIT_WALK;
-      const C = KIT_COLORS[nth++ % KIT_COLORS.length];
-      el.style.color = C.fill;
-      if (C.edge) el.querySelector('.kit-edge')?.setAttribute('filter', `url(#kit-edge-${C.key})`);
+      const { el, svg } = makeKit(nth++, 'kit-runner');
       host.appendChild(el);
-      const svg = el.querySelector('svg') as SVGSVGElement;
+      const hop = isWideNow();   // PC は広いので、ぴょんぴょん大きく跳ねながら進む
 
       // 進む向き（箱が左なら左を向く）
       const tcx = T.left + T.width / 2, tcy = T.top + T.height / 2;
@@ -77,7 +74,8 @@ export function KittenLayer() {
       const jumpFrom = tx - dir * (W + 36);                              // 箱の手前で踏み切る
       const ground1 = Math.min(vh - H - 4, Math.max(T.top - H * 0.55, 4)); // 踏み切るときの高さ
       const dist = Math.hypot(jumpFrom - walkStart, ground1 - ground0);
-      const tWalk = Math.min(2000, Math.max(350, dist / SPEED));
+      let tWalk = Math.min(2000, Math.max(350, dist / SPEED));
+      if (hop) tWalk = Math.max(1, Math.round(tWalk / T_HOP)) * T_HOP;   // 跳ねの途中で踏み切らない
       const t0 = performance.now();
       let last = t0, phase = 0;
 
@@ -91,7 +89,15 @@ export function KittenLayer() {
           y = y0 + (ground0 - y0) * k - Math.sin(Math.PI * k) * 60;
           sc = 0.35 + 0.65 * ease(Math.min(1, k * 1.6)); op = Math.min(1, k * 4);
           pose = { phase: 0, swing: 0, jump: 1 - k, tilt: -20 * (1 - k) + 10 * Math.sin(Math.PI * k) };
-        } else if (t < T_POP + tWalk) {                    // トコトコ歩く
+        } else if (t < T_POP + tWalk && hop) {             // PC: ぴょんぴょん跳ねて進む
+          const k = (t - T_POP) / tWalk;
+          const hk = ((t - T_POP) % T_HOP) / T_HOP;          // 1回の跳ねの中の位置
+          const air = Math.sin(Math.PI * hk);
+          x = walkStart + (jumpFrom - walkStart) * k;
+          y = ground0 + (ground1 - ground0) * k - air * HOP_H;
+          sc = 1 + 0.05 * air;
+          pose = { phase: 0, swing: 0, jump: Math.min(1, air * 1.3), tilt: -14 * Math.cos(Math.PI * hk) };
+        } else if (t < T_POP + tWalk) {                    // スマホ: トコトコ歩く
           const k = (t - T_POP) / tWalk;
           x = walkStart + (jumpFrom - walkStart) * k;
           phase += dt * 0.022;

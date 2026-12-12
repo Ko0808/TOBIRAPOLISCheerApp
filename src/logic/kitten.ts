@@ -87,3 +87,14 @@ export const kittenBus = {
   subscribe(f: () => void) { listeners.add(f); return () => { listeners.delete(f); }; },
   setLauncher(f: Launcher | null) { launcher = f; if (!f && (held || target)) { held = 0; target = 0; notify(); } },
 };
+
+/** 子猫1匹の要素を作る（n 番目の色）。className は置く場所に合わせて付ける */
+export function makeKit(n: number, className: string) {
+  const el = document.createElement('div');
+  el.className = className;
+  el.innerHTML = KIT_WALK;
+  const C = KIT_COLORS[((n % KIT_COLORS.length) + KIT_COLORS.length) % KIT_COLORS.length];
+  el.style.color = C.fill;
+  if (C.edge) el.querySelector('.kit-edge')?.setAttribute('filter', `url(#kit-edge-${C.key})`);
+  return { el, svg: el.querySelector('svg') as SVGSVGElement };
+}

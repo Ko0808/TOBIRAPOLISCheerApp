@@ -5,6 +5,8 @@ import { fmt } from '../logic/format';
 import { mockMissions, mockUser } from '../data';
 import { titleList } from '../logic/ranking';
 import { Icon } from '../components/Icon';
+import { KittenYard } from '../components/KittenYard';
+import { myAchievementTotal } from '../logic/timeline';
 
 export function Avatar({ big }: { big?: boolean }) {
   const { st } = useApp();
@@ -57,6 +59,10 @@ export function MypageScreen() {
             <div className="card stat"><span className="t-sm t-sub">未達成</span><span className="stat-num">{list.notCount}</span></div>
           </>}
         </div>
+        <section className="card stack g6 pad" aria-label="あなたの子猫">
+          <h2 className="h-card">あなたの子猫</h2>
+          <KittenYard count={myAchievementTotal(st)} cap={12} label="あなたが達成した数" />
+        </section>
         <button type="button" className="tile-btn" style={{ minHeight: 'var(--tap-lg)', padding: '0 16px', gap: 12, borderRadius: 'var(--r-card)' }} onClick={() => act.go('rewards')}>
           <Icon name="gift" color="var(--c-icon-on)" />
           <span className="grow t-bold">報酬</span>
