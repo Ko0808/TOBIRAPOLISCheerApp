@@ -70,7 +70,7 @@ export type View =
   | 'account' | 'settings' | 'notices' | 'admin' | 'data' | 'rewards' | 'login' | 'contact';
 
 export type NavKey = 'home' | 'missions' | 'events' | 'ranking' | 'mypage' | 'admin';
-export type AdminTab = 'overview' | 'people' | 'thanks' | 'codes';
+export type AdminTab = 'overview' | 'people' | 'missions' | 'events' | 'thanks' | 'codes';
 export type PeopleFilter = 'all' | 'google' | 'anon';
 /** 連携の種類。ログインに使うのは Google だけ（X はミッションの確認用の連携、Discord は提出後） */
 export type LoginVia = 'X' | 'Google' | 'Discord';
@@ -142,4 +142,8 @@ export interface AppState {
   adminTab: AdminTab;
   pFilter: PeopleFilter;
   pQuery: string;
+  /** 管理画面で開いている参加者（その人のマイページを見る） */
+  memberId: string | null;
+  /** 管理画面でミッションやイベントを足し引きした回数（画面を描き直すため） */
+  rev: number;
 }

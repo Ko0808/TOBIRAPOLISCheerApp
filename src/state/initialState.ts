@@ -21,6 +21,6 @@ export function initialState(connected = false): AppState {
     confirmId: null, skipCheck: false, delOpen: false, tut: -1, survey: false, genres: {}, wheres: {}, approved: {}, issued: '',
     readAll: false, extraNotice: false,
     history: connected ? [] : mockUser.history.map((h) => ({ ...h })),
-    sideMin: readSideMin(), adminTab: 'overview', pFilter: 'all', pQuery: '',
+    sideMin: readSideMin(), adminTab: 'overview', pFilter: 'all', pQuery: '', memberId: null, rev: 0,
   };
 }

@@ -33,7 +33,7 @@ export function Header() {
         )
       )}
       {wide && <div className="hdr-title">{PAGE_TITLES[st.view]}</div>}
-      {!st.logged && <button type="button" className="btn hdr-login" style={{ padding: '0 14px' }} onClick={act.goLogin}>ログイン</button>}
+      {!st.logged && st.view !== 'login' && <button type="button" className="btn hdr-login" style={{ padding: '0 14px' }} onClick={act.goLogin}>ログイン</button>}
       {showStart && st.startMin && (
         <button type="button" className="btn start-mini" onClick={act.toggleStartBar} aria-label={'はじめの一歩 ' + start.done + '/' + start.total + '　押すと広げます'}>
           <span className="start-ring" style={{ background: ring }}><span /></span>

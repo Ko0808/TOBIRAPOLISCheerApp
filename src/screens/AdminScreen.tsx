@@ -1,27 +1,29 @@
 // 管理画面（デモ）。管理者のときだけ、メニューのマイページの下に「管理」のタブが増えて入れる。
-// 数字と人はすべて仮（data/mock/mock_admin.json）。本番は Ko船長の部品から admin_stats() と admin_participants() の結果を受け取って並べる。
+// 数と人は、Supabase の admin_stats() と admin_participants() から取る（hooks/useAdminData.ts）。取れないときは仮のデータ（mock_admin.json）。
+// お礼の承認はまだ仮（thanks の表と関数は未作成）。
 import type { ComponentType } from 'react';
 import { useApp } from '../state/AppContext';
 import { mockAdmin, mockStats } from '../data';
 import { fmt } from '../logic/format';
 import type { AdminTab, PeopleFilter } from '../types';
 import { Bar, Tabs } from '../components/parts';
+import { useAdminData, type AdminView } from '../hooks/useAdminData';
+import { EventsAdmin, MemberPage, MissionsAdmin } from './AdminPanes';
 import { Icon } from '../components/Icon';
 
 const A = mockAdmin;
 const pct = (n: number, d: number) => (d > 0 ? Math.round((n / d) * 100) : 0) + '%';
-const refLabel = (r: string) => A.entries.find((e) => e.ref === r)?.label || '入口なし';
 
-function Overview() {
+function Overview({ d }: { d: AdminView }) {
   const { act } = useApp();
-  const S = A.summary;
-  const openMax = Math.max(...A.entries.map((e) => e.opened));
-  const depthMax = Math.max(...A.depth.map((d) => d.n));
+  const S = d.summary;
+  const openMax = Math.max(1, ...d.entries.map((e) => e.opened));
+  const depthMax = Math.max(1, ...d.depth.map((x) => x.n));
   const kpis = [
     { label: '開いた人', v: fmt(S.opened), note: '仮IDが付いた人の数' },
     { label: '仮IDのまま', v: fmt(S.anon), note: '開いた人の' + pct(S.anon, S.opened) },
     { label: 'Googleでつないだ人', v: fmt(S.google), note: '開いた人の' + pct(S.google, S.opened) },
-    { label: '達成の数', v: fmt(S.achievements), note: 'お礼を送った ' + S.thanks + '件' },
+    { label: '達成の数', v: fmt(S.achievements), note: S.thanks === null ? 'コードで記録した数' : 'お礼を送った ' + S.thanks + '件' },
   ];
   return (
     <div className="stack g14">
@@ -41,7 +43,7 @@ function Overview() {
             <span><span className="sw c-a" /> 開いた人</span>
             <span><span className="sw c-c" /> うちGoogleでつないだ人</span>
           </div>
-          {A.entries.map((e) => (
+          {d.entries.map((e) => (
             <div key={e.ref || 'none'} className="stack g2">
               <div className="spread t-md">
                 <span>{e.ref ? <span className="ref-tag">{e.ref}</span> : null}{e.label}</span>
@@ -59,10 +61,10 @@ function Overview() {
         </section>
         <section className="card stack g8 pad">
           <h2 className="h-card">どこまで関わったか</h2>
-          {A.depth.map((d) => (
-            <div key={d.label} className="stack g2">
-              <div className="spread t-md"><span>{d.label}</span><span className="t-bold">{d.n}人</span></div>
-              <Bar w={pct(d.n, depthMax)} />
+          {d.depth.map((x) => (
+            <div key={x.label} className="stack g2">
+              <div className="spread t-md"><span>{x.label}</span><span className="t-bold">{x.n}人</span></div>
+              <Bar w={pct(x.n, depthMax)} />
             </div>
           ))}
           <div className="t-xs t-sub">1人を一番深い関わり方で数えます。</div>
@@ -73,16 +75,18 @@ function Overview() {
   );
 }
 
-function People() {
+function People({ d }: { d: AdminView }) {
   const { st, act } = useApp();
+  const all = d.participants;
+  const refLabel = (r: string) => d.entries.find((e) => e.ref === r)?.label || '入口なし';
   const q = st.pQuery.trim();
-  const rows = A.participants.filter((p) =>
+  const rows = all.filter((p) =>
     (st.pFilter === 'all' || (st.pFilter === 'google' ? p.google : !p.google)) && (!q || (p.name + p.want + p.title).includes(q)),
   );
   const filters: { key: PeopleFilter; label: string }[] = [
-    { key: 'all', label: 'すべて ' + A.participants.length },
-    { key: 'google', label: 'Googleでつないだ ' + A.participants.filter((p) => p.google).length },
-    { key: 'anon', label: '仮IDのまま ' + A.participants.filter((p) => !p.google).length },
+    { key: 'all', label: 'すべて ' + all.length },
+    { key: 'google', label: 'Googleでつないだ ' + all.filter((p) => p.google).length },
+    { key: 'anon', label: '仮IDのまま ' + all.filter((p) => !p.google).length },
   ];
   return (
     <div className="stack g12">
@@ -95,7 +99,7 @@ function People() {
         <label className="search push">
           <Icon name="search" size={18} color="var(--c-sub)" />
           <span className="sr-only">名前や関わりたいことでさがす</span>
-          <input type="search" value={st.pQuery} placeholder="名前・関わりたいこと" onChange={(e) => act.set({ pQuery: e.target.value })} />
+          <input type="search" value={st.pQuery} placeholder={d.live ? "名前" : "名前・関わりたいこと"} onChange={(e) => act.set({ pQuery: e.target.value })} />
         </label>
       </div>
       <div className="card table-wrap">
@@ -107,33 +111,33 @@ function People() {
               <th scope="col">入口</th>
               <th scope="col" className="num">達成</th>
               <th scope="col">深さ</th>
-              <th scope="col">称号</th>
-              <th scope="col">声かけ</th>
-              <th scope="col">関わりたいこと</th>
+              {!d.live && <th scope="col">称号</th>}
+              {!d.live && <th scope="col">声かけ</th>}
+              {!d.live && <th scope="col">関わりたいこと</th>}
               <th scope="col">最後に開いた日</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((p) => (
               <tr key={p.id} className={p.google ? '' : 'anon'}>
-                <th scope="row">{p.name}</th>
+                <th scope="row"><button type="button" className="link-btn" onClick={() => act.openMember(p.id)}>{p.name}</button></th>
                 <td><span className={'status ' + (p.google ? 'ok' : 'sub')}>{p.google ? 'Google' : '仮ID'}</span></td>
                 <td>{p.ref ? <span className="ref-tag" title={refLabel(p.ref)}>{p.ref}</span> : <span className="t-sub">—</span>}</td>
                 <td className="num">{p.ach}</td>
                 <td>{p.depth}</td>
-                <td>{p.title || <span className="t-sub">—</span>}</td>
-                <td>{p.contact ? 'してほしい' : <span className="t-sub">—</span>}</td>
-                <td>{p.want || <span className="t-sub">—</span>}</td>
+                {!d.live && <td>{p.title || <span className="t-sub">—</span>}</td>}
+                {!d.live && <td>{p.contact ? 'してほしい' : <span className="t-sub">—</span>}</td>}
+                {!d.live && <td>{p.want || <span className="t-sub">—</span>}</td>}
                 <td className="t-nowrap">{p.last}</td>
               </tr>
             ))}
             {rows.length === 0 && (
-              <tr><td colSpan={9} className="t-sub" style={{ textAlign: 'center', padding: 20 }}>当てはまる人はいません</td></tr>
+              <tr><td colSpan={d.live ? 6 : 9} className="t-sub" style={{ textAlign: 'center', padding: 20 }}>当てはまる人はいません</td></tr>
             )}
           </tbody>
         </table>
       </div>
-      <div className="t-xs t-sub">仮IDの人は名前が無いので、IDの頭4文字で出します。表示名と連絡先は、Googleでつないだ人だけが持ちます。</div>
+      <div className="t-xs t-sub">仮IDの人は名前が無いので、IDの頭4文字で出します。{d.live ? '称号、声かけ、関わりたいことは、マイページの項目ができたら列を足します。' : '表示名と連絡先は、Googleでつないだ人だけが持ちます。'}</div>
     </div>
   );
 }
@@ -202,10 +206,11 @@ function Codes() {
   );
 }
 
-const PANES: Record<AdminTab, ComponentType> = { overview: Overview, people: People, thanks: ThanksApprove, codes: Codes };
+const PANES: Record<AdminTab, ComponentType<{ d: AdminView }>> = { overview: Overview, people: People, missions: MissionsAdmin, events: EventsAdmin, thanks: ThanksApprove, codes: Codes };
 
 export function AdminScreen() {
   const { st, act } = useApp();
+  const d = useAdminData(st.logged && st.admin);
   if (!st.logged || !st.admin) {
     return <div className="panel pad">管理者だけが見られる画面です。</div>;
   }
@@ -214,20 +219,22 @@ export function AdminScreen() {
   return (
     <div className="stack g14">
       <div className="row g8" style={{ flexWrap: 'wrap' }}>
-        <span className="note-warn" style={{ padding: '4px 12px' }}>デモ：数字と人はすべて仮です（{A.summary.week}）</span>
+        <span className="note-warn" style={{ padding: '4px 12px' }}>{d.live ? '概要と参加者一覧は本物の数です。ミッション、イベント、お礼の承認、コードはまだ仮です' : 'デモ：数字と人はすべて仮です（' + A.summary.week + '）'}</span>
       </div>
       <Tabs<AdminTab>
         label="管理画面の中身"
         value={st.adminTab}
-        onPick={(k) => act.set({ adminTab: k })}
+        onPick={(k) => act.set({ adminTab: k, memberId: null })}
         tabs={[
           { key: 'overview', label: '概要' },
           { key: 'people', label: '参加者一覧' },
+          { key: 'missions', label: 'ミッション' },
+          { key: 'events', label: 'イベント' },
           { key: 'thanks', label: waiting > 0 ? 'お礼の承認（' + waiting + '）' : 'お礼の承認' },
           { key: 'codes', label: 'コードとお知らせ' },
         ]}
       />
-      <Pane />
+      {st.adminTab === 'people' && st.memberId ? <MemberPage d={d} /> : <Pane d={d} />}
     </div>
   );
 }

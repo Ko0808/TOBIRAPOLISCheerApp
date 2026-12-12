@@ -11,6 +11,7 @@ import statsJson from './mock/mock_stats.json';
 import adminJson from './mock/mock_admin.json';
 
 export const mockMissions = missionsJson.missions as Mission[];
+export type MockEvent = (typeof eventsJson)['events'][number];
 export const mockEvents = eventsJson;
 export const mockRanking = rankingJson;
 export const mockRewards = rewardsJson;

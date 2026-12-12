@@ -1,7 +1,8 @@
 // 画面の操作（押したときの動き）。状態の読み書きだけで、React には依存しない。
 // get で今の状態を読み、set で一部を書きかえる。ほかの枠組みでも get/set を渡せば動く。
 import type { AppState, LoginVia, Mission, NavKey, View } from '../types';
-import { mockMissions } from '../data';
+import { mockEvents, mockMissions } from '../data';
+import type { MockEvent } from '../data';
 import { POINT_NAME } from '../logic/constants';
 import { fmt, nowLabel } from '../logic/format';
 import { decorate, EVENT_CODE_MISSION_ID, startProgress } from '../logic/missions';
@@ -204,6 +205,23 @@ export function createActions(get: Get, set: Set, isWide: () => boolean, backend
 
   return {
     set,
+    get,
+    // 管理画面のミッションとイベントの足し引き（デモ。この画面の中だけで、保存はしない）
+    addMission: (m: Mission) => { mockMissions.push(m); set({ rev: get().rev + 1, toast: 'ミッション「' + m.title + '」を足しました（デモ、保存はしません）' }); },
+    removeMission: (id: string) => {
+      const i = mockMissions.findIndex((m) => m.id === id);
+      if (i < 0) return;
+      const [m] = mockMissions.splice(i, 1);
+      const s = get();
+      set({ rev: s.rev + 1, sel: s.sel === id ? null : s.sel, toast: 'ミッション「' + m.title + '」を消しました（デモ、保存はしません）' });
+    },
+    addEvent: (e: MockEvent) => { mockEvents.events.push(e); mockEvents.events.sort((a, b) => a.d - b.d); set({ rev: get().rev + 1, toast: 'イベント「' + e.title + '」を足しました（デモ、保存はしません）' }); },
+    removeEvent: (idx: number) => {
+      if (mockEvents.events.length <= 1) { set({ toast: '最後の1件は消せません（ホームの「次のイベント」に使うため）' }); return; }
+      const [e] = mockEvents.events.splice(idx, 1);
+      if (e) set({ rev: get().rev + 1, toast: 'イベント「' + e.title + '」を消しました（デモ、保存はしません）' });
+    },
+    openMember: (id: string | null) => set({ memberId: id }),
     go,
     openMission,
     challenge,
