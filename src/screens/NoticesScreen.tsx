@@ -5,7 +5,7 @@ import { mockNotices } from '../data';
 
 export function NoticesScreen() {
   const { st } = useApp();
-  const list = st.extraNotice ? [mockNotices.extra, ...mockNotices.notices] : mockNotices.notices;
+  const list = st.extraNotice ? [{ ...mockNotices.extra, title: st.noticeTitle, body: st.noticeBody }, ...mockNotices.notices] : mockNotices.notices;
   return (
     <div className="stack g10 w-760">
       {list.map((n) => (

@@ -423,8 +423,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
 /* データ画面のグラフ（components/Charts.tsx）。系列の色は dataviz の既定パレットで、
    このアプリの面の色（#fdfaf2 / ダーク #2d241b）に対して色覚の型ごとの見分けを確かめた */
-.viz-root, .viz, .viz-pie, .viz-hbar, .viz-key { --viz-1: #257de0; --viz-2: #f47230; --viz-3: #00b894; --viz-4: #f2a600; --viz-5: #ee7fac; --viz-grid: #efe4c8; --viz-base: #c9b88f; }
-:root[data-theme='dark'] .viz, :root[data-theme='dark'] .viz-pie, :root[data-theme='dark'] .viz-hbar, :root[data-theme='dark'] .viz-key { --viz-1: #338ced; --viz-2: #e76624; --viz-3: #00a888; --viz-4: #d28e05; --viz-5: #e24d8b; --viz-grid: #3d3125; --viz-base: #5c4a36; }
+.viz-root, .viz, .viz-pie, .viz-hbar, .viz-key, .funnel { --viz-1: #257de0; --viz-2: #f47230; --viz-3: #00b894; --viz-4: #f2a600; --viz-5: #ee7fac; --viz-6: #008a17; --viz-o1: #6aabf1; --viz-o2: #338ced; --viz-o3: #1b64be; --viz-o4: #0e3d7e; --viz-grid: #efe4c8; --viz-base: #c9b88f; }
+:root[data-theme='dark'] .viz, :root[data-theme='dark'] .viz-pie, :root[data-theme='dark'] .viz-hbar, :root[data-theme='dark'] .viz-key, :root[data-theme='dark'] .funnel { --viz-1: #338ced; --viz-2: #e76624; --viz-3: #00a888; --viz-4: #d28e05; --viz-5: #e24d8b; --viz-6: #0aac23; --viz-o1: #1757ac; --viz-o2: #2370cd; --viz-o3: #519ced; --viz-o4: #9dc8f7; --viz-grid: #3d3125; --viz-base: #5c4a36; }
 .viz { position: relative; width: 100%; }
 .viz svg { display: block; overflow: visible; touch-action: pan-y; }
 .viz svg:focus-visible { outline: 3px solid var(--c-focus-1); outline-offset: 2px; border-radius: 6px; }
@@ -439,7 +439,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .viz-dot { fill: var(--viz-1); stroke: var(--c-surface); stroke-width: 2; }
 .viz-dot.prev { fill: var(--c-strong); }
 .viz-tip { position: absolute; top: 0; transform: translateX(-50%); pointer-events: none; background: var(--c-surface); border: 1px solid var(--c-line); border-radius: 10px; padding: 6px 10px; box-shadow: 0 4px 14px rgba(40, 25, 10, .14); white-space: nowrap; }
-.viz-legend { display: flex; gap: 16px; color: var(--c-sub); margin-bottom: 4px; }
+.viz-legend { display: flex; flex-wrap: wrap; gap: 16px; color: var(--c-sub); margin-bottom: 4px; }
 .viz-key { display: inline-block; width: 12px; height: 12px; border-radius: 3px; flex: none; }
 .viz-key.line { height: 0; border-top: 2px solid var(--viz-1); border-radius: 0; vertical-align: middle; width: 18px; }
 .viz-key.line.prev { border-top: 2px dashed var(--c-strong); }
@@ -464,3 +464,28 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .sort-btn { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; display: inline-flex; gap: 4px; align-items: center; }
 .ptable th.num .sort-btn { flex-direction: row; }
 .sort-mark { font-size: 10px; opacity: .7; }
+.viz-end { fill: var(--c-text); font-size: 12px; font-weight: 700; }
+.funnel { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.funnel li { display: flex; flex-direction: column; gap: 4px; }
+.funnel-track { height: 22px; border-radius: 0 4px 4px 0; background: var(--c-track); overflow: hidden; }
+.funnel-track > span { display: block; height: 100%; background: var(--viz-1); border-radius: 0 4px 4px 0; }
+.funnel-sum { background: var(--c-done-bg); border-radius: 10px; padding: 8px 12px; }
+.pill-check { display: inline-flex; align-items: center; gap: 6px; }
+
+/* 管理画面のイベント（日を押して足すカレンダー） */
+.ev-admin { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start; }
+@media (min-width: 1000px) { .ev-admin { grid-template-columns: minmax(0, 1fr) 320px; } .ev-side { position: sticky; top: 12px; } }
+.mcal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid var(--c-line); border-left: 1px solid var(--c-line); }
+.mcal-wd { text-align: center; font-size: var(--fs-xs); color: var(--c-sub); padding: 4px 0; border-right: 1px solid var(--c-line); border-bottom: 1px solid var(--c-line); }
+.mcal-wd.sun, .mcal-num.sun { color: var(--c-sun); } .mcal-wd.sat, .mcal-num.sat { color: var(--c-sat); }
+.mcal-cell { min-height: 84px; display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 4px; text-align: left; background: var(--c-surface); border: 0; border-right: 1px solid var(--c-line); border-bottom: 1px solid var(--c-line); font: inherit; color: inherit; cursor: pointer; min-width: 0; }
+.mcal-cell.blank { background: var(--c-bg); cursor: default; }
+.mcal-cell:hover { background: var(--c-done-bg); }
+.mcal-cell[aria-selected='true'] { box-shadow: inset 0 0 0 2px var(--c-accent); }
+.mcal-num { font-size: var(--fs-sm); font-weight: 700; }
+.mcal-cell.today .mcal-num { background: var(--c-accent); color: var(--c-accent-text); border-radius: 999px; padding: 0 6px; align-self: flex-start; }
+.mcal-ev { font-size: 11px; line-height: 1.35; background: var(--c-ok-bg); color: var(--c-ok-text); border-radius: 4px; padding: 1px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mcal-more { font-size: 11px; color: var(--c-sub); }
+@media (max-width: 600px) { .mcal-cell { min-height: 56px; } .mcal-ev { font-size: 0; height: 6px; padding: 0; } }
+.ev-time { width: 150px; }
+.ev-form { border-top: 1px solid var(--c-line); padding-top: 10px; }

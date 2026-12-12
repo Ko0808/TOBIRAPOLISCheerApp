@@ -42,7 +42,7 @@ $$;
 
 -- 管理者だけに参加者一覧を返す。表示名は Google の名前、仮IDの人は ID の頭4文字
 create function public.admin_participants()
-returns table (id uuid, name text, google boolean, ref text, ach bigint, pt bigint, last_opened timestamptz)
+returns table (id uuid, name text, google boolean, ref text, ach bigint, pt bigint, first_opened timestamptz, last_opened timestamptz)
 language plpgsql stable security definer set search_path = '' as $$
 begin
   if not public.is_admin() then raise exception 'forbidden'; end if;
@@ -54,9 +54,10 @@ begin
     coalesce(pr.first_ref, ''),
     (select count(*) from public.achievements a where a.user_id = pr.id),
     (select coalesce(sum(a.pt), 0) from public.achievements a where a.user_id = pr.id),
+    pr.created_at,
     (select max(vi.opened_at) from public.visits vi where vi.user_id = pr.id)
   from public.profiles pr left join auth.users u on u.id = pr.id
-  order by 5 desc, 7 desc nulls last;
+  order by 5 desc, 8 desc nulls last;
 end;
 $$;
 
@@ -64,12 +65,12 @@ revoke all on function public.is_admin(), public.admin_stats(), public.admin_par
 grant execute on function public.is_admin(), public.admin_stats(), public.admin_participants() to authenticated;
 
 -- 管理者だけに、日ごとの数を返す（データ画面のグラフ用）。日付は日本時間で区切る
---   visitors: その日に開いた人（同じ人は1日1人）
+--   visitors: その日に開いた人（同じ人は1日1人）。visitors_google はそのうち、いま Google でつないでいる人
 --   new_users: その日に初めて開いた人。by_ref はその入口別（'' は入口なし）
 --   google: その日に初めて開いた人のうち、いま Google でつないでいる人
---   achievements: その日に記録された達成の数
+--   achievements: その日に記録された達成の数。achievements_google はそのうち、いま Google でつないでいる人の分
 create function public.admin_daily(p_days integer default 90)
-returns table (day date, visitors bigint, new_users bigint, google bigint, achievements bigint, by_ref jsonb)
+returns table (day date, visitors bigint, visitors_google bigint, new_users bigint, google bigint, achievements bigint, achievements_google bigint, by_ref jsonb)
 language plpgsql stable security definer set search_path = '' as $$
 declare v_from date;
 begin
@@ -79,8 +80,12 @@ begin
   with d as (
     select g::date as day from generate_series(v_from, (now() at time zone 'Asia/Tokyo')::date, interval '1 day') g
   ),
+  g as (
+    select u.id from auth.users u where not coalesce(u.is_anonymous, true)
+  ),
   vis as (
-    select (vi.opened_at at time zone 'Asia/Tokyo')::date as day, count(distinct vi.user_id) as n
+    select (vi.opened_at at time zone 'Asia/Tokyo')::date as day, count(distinct vi.user_id) as n,
+      count(distinct vi.user_id) filter (where vi.user_id in (select g.id from g)) as ng
     from public.visits vi where vi.opened_at >= v_from::timestamp at time zone 'Asia/Tokyo' group by 1
   ),
   np as (
@@ -97,10 +102,11 @@ begin
     from (select np.day, np.ref, count(*) as n from np group by np.day, np.ref) x group by x.day
   ),
   ac as (
-    select (a.achieved_at at time zone 'Asia/Tokyo')::date as day, count(*) as n
+    select (a.achieved_at at time zone 'Asia/Tokyo')::date as day, count(*) as n,
+      count(*) filter (where a.user_id in (select g.id from g)) as ng
     from public.achievements a where a.achieved_at >= v_from::timestamp at time zone 'Asia/Tokyo' group by 1
   )
-  select d.day, coalesce(vis.n, 0), coalesce(nu.n, 0), coalesce(nu.g, 0), coalesce(ac.n, 0), coalesce(nr.by_ref, '{}'::jsonb)
+  select d.day, coalesce(vis.n, 0), coalesce(vis.ng, 0), coalesce(nu.n, 0), coalesce(nu.g, 0), coalesce(ac.n, 0), coalesce(ac.ng, 0), coalesce(nr.by_ref, '{}'::jsonb)
   from d left join vis on vis.day = d.day left join nu on nu.day = d.day left join nr on nr.day = d.day left join ac on ac.day = d.day
   order by d.day;
 end;
@@ -108,3 +114,20 @@ $$;
 
 revoke all on function public.admin_daily(integer) from public, anon;
 grant execute on function public.admin_daily(integer) to authenticated;
+
+-- 管理者だけに、1人の達成の履歴を返す（参加者のまとめページ。ポイントの移り変わりは pt を古い順に足す）
+create function public.admin_member_history(p_user uuid)
+returns table (mission_id text, title text, pt integer, achieved_at timestamptz)
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not public.is_admin() then raise exception 'forbidden'; end if;
+  return query
+  select a.mission_id, m.title, a.pt, a.achieved_at
+  from public.achievements a join public.missions m on m.id = a.mission_id
+  where a.user_id = p_user
+  order by a.achieved_at;
+end;
+$$;
+
+revoke all on function public.admin_member_history(uuid) from public, anon;
+grant execute on function public.admin_member_history(uuid) to authenticated;

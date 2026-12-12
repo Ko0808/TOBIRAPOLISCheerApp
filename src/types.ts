@@ -136,6 +136,10 @@ export interface AppState {
   issued: string;
   readAll: boolean;
   extraNotice: boolean;
+  /** 管理画面で書きかえる通知文（デモ。保存しない） */
+  thanksText: string;
+  noticeTitle: string;
+  noticeBody: string;
   history: HistoryItem[];
   /** PC の左のメニューを細くたたんでいるか */
   sideMin: boolean;

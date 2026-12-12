@@ -83,11 +83,13 @@ function ThanksApprove() {
   const waiting = A.approvals.filter((a) => !st.approved[a.id]).length;
   return (
     <div className="stack g12">
-      <div className="t-md t-sub">手伝いを確かめて承認すると、本人に定型のお礼の通知が届きます。ことばを書く欄はありません。</div>
-      <div className="card thanks-preview">
-        <span className="t-xs t-sub">届く通知（定型）</span>
-        <span className="t-bold">{A.thanksTemplate}</span>
-      </div>
+      <div className="t-md t-sub">手伝いを確かめて承認すると、本人にお礼の通知が届きます。通知の文は下で書きかえられます（全員に同じ文。1人ずつの文は書きません）。</div>
+      <section className="card stack g8 pad">
+        <label htmlFor="thanks-text" className="h-card">届く通知の文</label>
+        <textarea id="thanks-text" className="textarea" rows={2} maxLength={120} value={st.thanksText} onChange={(e) => act.set({ thanksText: e.target.value })} />
+        <div className="spread t-xs t-sub"><span>承認するとこの文がそのまま届きます。名前は入りません。</span><span>{st.thanksText.length}/120</span></div>
+        {st.thanksText !== A.thanksTemplate && <button type="button" className="btn btn-outline self-start" style={{ padding: '0 14px' }} onClick={() => act.set({ thanksText: A.thanksTemplate })}>元の文に戻す</button>}
+      </section>
       <section className="card stack pad">
         <h2 className="h-card" style={{ marginBottom: 4 }}>承認待ち {waiting}件</h2>
         {A.approvals.map((a) => {
@@ -132,10 +134,14 @@ function Codes() {
         </select>
       </section>
       <section className="card stack g8 pad">
-        <h2 className="h-card">お知らせとご意見</h2>
+        <h2 className="h-card">お知らせを出す</h2>
+        <label className="stack g4"><span className="label">見出し</span>
+          <input className="input" maxLength={40} value={st.noticeTitle} onChange={(e) => act.set({ noticeTitle: e.target.value })} /></label>
+        <label className="stack g4"><span className="label">本文</span>
+          <textarea className="textarea" rows={3} maxLength={300} value={st.noticeBody} onChange={(e) => act.set({ noticeBody: e.target.value })} /></label>
         <div className="row g8" style={{ flexWrap: 'wrap' }}>
-          <button type="button" className="btn btn-outline" style={{ padding: '0 14px' }} onClick={act.postNotice}>見本のお知らせを出す</button>
-          <span className="t-md t-sub">届いたご意見 {st.opCount}件</span>
+          <button type="button" className="btn btn-primary" style={{ padding: '0 16px' }} disabled={!st.noticeTitle.trim()} onClick={act.postNotice}>{st.extraNotice ? 'この文で出し直す' : 'お知らせを出す'}</button>
+          <span className="t-md t-sub">右上のベルのお知らせに、先頭で出ます。届いたご意見 {st.opCount}件</span>
         </div>
       </section>
     </div>

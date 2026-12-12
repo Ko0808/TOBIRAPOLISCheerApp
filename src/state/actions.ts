@@ -275,7 +275,7 @@ export function createActions(get: Get, set: Set, isWide: () => boolean, backend
     saveName: () => { const v = (get().nameDraft || '').trim(); if (v) set({ name: v, toast: '表示名を「' + v + '」に変えました' }); },
     pickAvatar: (f: File | undefined) => { if (f) { try { set({ avatar: URL.createObjectURL(f), toast: 'アイコンを変えました' }); } catch { /* 失敗しても続ける */ } } },
     doDelete: () => set(initialState()),
-    approve: (id: string) => set({ approved: { ...get().approved, [id]: true }, toast: '承認しました。本人に定型のお礼の通知が届きます（デモ）' }),
+    approve: (id: string) => set({ approved: { ...get().approved, [id]: true }, toast: '承認しました。本人にお礼の通知が届きます（デモ）' }),
     toggleSide: () => {
       const v = !get().sideMin;
       try { localStorage.setItem(SIDE_MIN_KEY, v ? '1' : '0'); } catch { /* 残せなくても続ける */ }

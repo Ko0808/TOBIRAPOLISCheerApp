@@ -26,39 +26,37 @@ function niceTicks(max: number, count = 4) {
   return { top: st * Math.ceil(max / st), step: st };
 }
 
-export interface Point { label: string; full: string; v: number; prev?: number }
+export interface Series { key: string; name: string; color: string; values: number[] }
 
 const H = 240;
-const PAD = { l: 40, r: 12, t: 12, b: 28 };
+const PAD = { l: 40, r: 132, t: 12, b: 28 };
 
 function Tooltip({ x, w, children }: { x: number; w: number; children: ReactNode }) {
-  const left = Math.min(Math.max(x, 70), w - 70);
+  const left = Math.min(Math.max(x, 80), w - 80);
   return <div className="viz-tip" style={{ left }}>{children}</div>;
 }
 
-/** 日付を横軸にしたグラフ。kind で折れ線と棒を切りかえる */
-export function TimeChart({ data, kind, unit, name, prevName, what }: { data: Point[]; kind: 'line' | 'bar'; unit: string; name: string; prevName?: string; what: string }) {
+/** 日付を横軸にした折れ線。系列ごとに線を引き、線の右はしに名前を出す。マウスを乗せると縦の線と値が出る */
+export function LineChart({ labels, fulls, series, unit, label }: { labels: string[]; fulls: string[]; series: Series[]; unit: string; label: string }) {
   const [ref, w] = useWidth<HTMLDivElement>();
   const [hi, setHi] = useState<number | null>(null);
-  const showPrev = kind === 'line' && !!prevName && data.some((d) => d.prev !== undefined);
-  const max = Math.max(1, ...data.map((d) => Math.max(d.v, showPrev ? d.prev ?? 0 : 0)));
+  const n = labels.length;
+  const max = Math.max(1, ...series.flatMap((s) => s.values));
   const { top, step } = niceTicks(max);
   const iw = w - PAD.l - PAD.r;
   const ih = H - PAD.t - PAD.b;
-  const n = data.length;
-  const slot = iw / Math.max(1, n);
-  const xAt = (i: number) => (kind === 'bar' ? PAD.l + slot * i + slot / 2 : PAD.l + (n <= 1 ? iw / 2 : (iw * i) / (n - 1)));
+  const xAt = (i: number) => PAD.l + (n <= 1 ? iw / 2 : (iw * i) / (n - 1));
   const yAt = (v: number) => PAD.t + ih - (v / top) * ih;
   const ticks = Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step);
   const every = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(iw / 64))));
   const path = (vals: number[]) => vals.map((v, i) => (i ? 'L' : 'M') + xAt(i).toFixed(1) + ' ' + yAt(v).toFixed(1)).join(' ');
-  const barW = Math.max(2, Math.min(28, slot - 2));
-  const r = Math.min(4, barW / 2);
+  // 右はしの名前が重ならないように、近いときは上下にずらす
+  const ends = series.map((s) => ({ s, y: yAt(s.values[n - 1] ?? 0) })).sort((a, b) => a.y - b.y);
+  for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 16) ends[i].y = ends[i - 1].y + 16;
 
   const onMove = (e: React.PointerEvent<SVGRectElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
-    const x = e.clientX - box.left;
-    const i = kind === 'bar' ? Math.floor(x / slot) : Math.round((x / iw) * (n - 1));
+    const i = Math.round(((e.clientX - box.left) / iw) * (n - 1));
     setHi(Math.min(n - 1, Math.max(0, i)));
   };
   const onKey = (e: KeyboardEvent<SVGSVGElement>) => {
@@ -68,66 +66,41 @@ export function TimeChart({ data, kind, unit, name, prevName, what }: { data: Po
     else return;
     e.preventDefault();
   };
-  const p = hi === null ? null : data[hi];
 
   return (
     <div className="viz" ref={ref}>
-      {showPrev && (
-        <div className="viz-legend t-sm">
-          <span><span className="viz-key line" /> {name}</span>
-          <span><span className="viz-key line prev" /> {prevName}</span>
-        </div>
-      )}
-      <svg
-        width={w} height={H} role="img" tabIndex={0} onKeyDown={onKey} onBlur={() => setHi(null)}
-        aria-label={name + 'の' + (kind === 'line' ? '折れ線' : '棒') + 'グラフ。左右のキーで日を動かすと値が出ます'}
-      >
+      {series.length > 1 && <div className="viz-legend t-sm">
+        {series.map((s) => <span key={s.key}><span className="viz-key line" style={{ borderTopColor: s.color }} /> {s.name}</span>)}
+      </div>}
+      <svg width={w} height={H} role="img" tabIndex={0} onKeyDown={onKey} onBlur={() => setHi(null)} aria-label={label + 'の折れ線グラフ。左右のキーで日を動かすと値が出ます'}>
         {ticks.map((t) => (
           <g key={t}>
             <line x1={PAD.l} x2={w - PAD.r} y1={yAt(t)} y2={yAt(t)} className={t === 0 ? 'viz-base' : 'viz-grid'} />
             <text x={PAD.l - 6} y={yAt(t) + 4} textAnchor="end" className="viz-tick">{t}</text>
           </g>
         ))}
-        {data.map((d, i) => (i % every === 0 || i === n - 1) && (n - 1 - i >= every || i === n - 1) ? (
-          <text key={d.full} x={xAt(i)} y={H - 8} textAnchor="middle" className="viz-tick">{d.label}</text>
+        {labels.map((l, i) => (i % every === 0 && n - 1 - i >= every / 2) || i === n - 1 ? (
+          <text key={fulls[i]} x={xAt(i)} y={H - 8} textAnchor="middle" className="viz-tick">{l}</text>
         ) : null)}
-        {kind === 'bar' && data.map((d, i) => {
-          const x = xAt(i) - barW / 2;
-          const y = yAt(d.v);
-          const h = PAD.t + ih - y;
-          if (h <= 0) return null;
-          const rr = Math.min(r, h);
-          return (
-            <path
-              key={d.full}
-              className={'viz-bar' + (hi !== null && hi !== i ? ' dim' : '')}
-              d={`M${x} ${y + h}V${y + rr}Q${x} ${y} ${x + rr} ${y}H${x + barW - rr}Q${x + barW} ${y} ${x + barW} ${y + rr}V${y + h}Z`}
-            />
-          );
-        })}
-        {kind === 'line' && (
-          <>
-            {showPrev && <path d={path(data.map((d) => d.prev ?? 0))} className="viz-line prev" />}
-            <path d={path(data.map((d) => d.v))} className="viz-line" />
-          </>
-        )}
-        {p && hi !== null && (
+        {series.map((s) => <path key={s.key} d={path(s.values)} className="viz-line" style={{ stroke: s.color }} />)}
+        {ends.map(({ s, y }) => (
+          <text key={s.key} x={w - PAD.r + 8} y={y + 4} className="viz-end">{s.name}</text>
+        ))}
+        {hi !== null && (
           <g pointerEvents="none">
-            {kind === 'line' && <line x1={xAt(hi)} x2={xAt(hi)} y1={PAD.t} y2={PAD.t + ih} className="viz-cross" />}
-            {kind === 'line' && showPrev && p.prev !== undefined && <circle cx={xAt(hi)} cy={yAt(p.prev)} r={4} className="viz-dot prev" />}
-            {kind === 'line' && <circle cx={xAt(hi)} cy={yAt(p.v)} r={5} className="viz-dot" />}
+            <line x1={xAt(hi)} x2={xAt(hi)} y1={PAD.t} y2={PAD.t + ih} className="viz-cross" />
+            {series.map((s) => <circle key={s.key} cx={xAt(hi)} cy={yAt(s.values[hi])} r={5} className="viz-dot" style={{ fill: s.color }} />)}
           </g>
         )}
-        <rect
-          x={PAD.l} y={PAD.t} width={iw} height={ih} fill="transparent"
-          onPointerMove={onMove} onPointerDown={onMove} onPointerLeave={() => setHi(null)}
-        />
+        <rect x={PAD.l} y={PAD.t} width={iw} height={ih} fill="transparent" onPointerMove={onMove} onPointerDown={onMove} onPointerLeave={() => setHi(null)} />
       </svg>
-      {p && hi !== null && (
+      {hi !== null && (
         <Tooltip x={xAt(hi)} w={w}>
-          <div className="t-xs t-sub">{p.full}</div>
-          <div className="t-bold">{showPrev ? name : what} {p.v}{unit}</div>
-          {showPrev && p.prev !== undefined && <div className="t-xs">{prevName} {p.prev}{unit}</div>}
+          <div className="t-xs t-sub">{fulls[hi]}</div>
+          {series.map((s) => (
+            <div key={s.key} className="row g6 t-sm"><span className="viz-key" style={{ background: s.color }} /><span className="grow">{s.name}</span><span className="t-bold">{s.values[hi]}{unit}</span></div>
+          ))}
+          {series.length > 1 && <div className="t-xs t-sub">合計 {series.reduce((a, s) => a + s.values[hi], 0)}{unit}</div>}
         </Tooltip>
       )}
     </div>
@@ -137,7 +110,7 @@ export function TimeChart({ data, kind, unit, name, prevName, what }: { data: Po
 export interface Part { key: string; label: string; v: number; color: string }
 
 /** 内訳の円グラフ。名前と数と割合は横の一覧に必ず出す（色だけで見分けさせない） */
-export function PieChart({ parts, unit }: { parts: Part[]; unit: string }) {
+export function PieChart({ parts, unit, empty = 'この期間はまだいません' }: { parts: Part[]; unit: string; empty?: string }) {
   const [hi, setHi] = useState<string | null>(null);
   const total = parts.reduce((a, b) => a + b.v, 0);
   const R = 92;
@@ -175,28 +148,34 @@ export function PieChart({ parts, unit }: { parts: Part[]; unit: string }) {
           </li>
         ))}
       </ul>
-      {total === 0 && <p className="t-sm t-sub">この期間はまだいません</p>}
+      {total === 0 && <p className="t-sm t-sub">{empty}</p>}
     </div>
   );
 }
 
-/** 内訳の横棒。多い順に並べる。名前と数は棒の横に出す */
-export function RankBars({ parts, unit }: { parts: Part[]; unit: string }) {
-  const sorted = [...parts].sort((a, b) => b.v - a.v);
-  const max = Math.max(1, ...sorted.map((p) => p.v));
-  const total = parts.reduce((a, b) => a + b.v, 0);
+export interface Stage { label: string; n: number }
+
+/** 流れの図（じょうご）。上から順に細っていく。上の段から何%残ったかと、最初から何%かを出す */
+export function Funnel({ stages, unit }: { stages: Stage[]; unit: string }) {
+  const top = Math.max(1, stages[0]?.n || 0);
   return (
-    <div className="stack g8">
-      {sorted.map((p) => (
-        <div key={p.key} className="stack g2" title={p.label + ' ' + p.v + unit}>
-          <div className="spread t-md">
-            <span>{p.label}</span>
-            <span className="t-bold t-nowrap">{p.v}{unit} <span className="t-sub" style={{ fontWeight: 400 }}>{total ? Math.round((p.v / total) * 100) : 0}%</span></span>
-          </div>
-          <div className="viz-hbar"><span style={{ width: (p.v / max) * 100 + '%', background: p.color }} /></div>
-        </div>
-      ))}
-    </div>
+    <ol className="funnel">
+      {stages.map((s, i) => {
+        const prev = i > 0 ? stages[i - 1].n : 0;
+        return (
+          <li key={s.label}>
+            <div className="spread t-md">
+              <span className="t-bold">{s.label}</span>
+              <span className="t-nowrap"><span className="t-bold">{s.n}{unit}</span>
+                {i > 0 && <span className="t-sub">　最初から {Math.round((s.n / top) * 100)}%</span>}
+              </span>
+            </div>
+            <div className="funnel-track"><span style={{ width: Math.max(s.n > 0 ? 1.5 : 0, (s.n / top) * 100) + '%', opacity: 1 - i * 0.13 }} /></div>
+            {i > 0 && <div className="t-xs t-sub">上の段の {prev ? Math.round((s.n / prev) * 100) : 0}% が進んだ</div>}
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
