@@ -1,0 +1,9 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // The API owns all point and code data. Firebase Admin uses IAM.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

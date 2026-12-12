@@ -5,7 +5,7 @@ import { Bar } from './parts';
 
 export function StartBar() {
   const { st, act, start } = useApp();
-  const show = st.logged && !start.clear && !st.startMin && ['home', 'missions', 'detail', 'ranking', 'mypage', 'events'].includes(st.view);
+  const show = st.logged && !st.connected && !start.clear && !st.startMin && ['home', 'missions', 'detail', 'ranking', 'mypage', 'events'].includes(st.view);
   if (!show) return null;
   return (
     <section aria-label="はじめの一歩" className="startbar">

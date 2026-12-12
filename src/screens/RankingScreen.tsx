@@ -38,12 +38,14 @@ export function RankingScreen() {
               <span className="t-bold t-nowrap">{val(r)}</span>
             </div>
           ))}
-          <div className="divider-label">あなたの順位</div>
-          <div className="rank-me">
-            <span className="rank-me-num">{st.logged ? meIdx + 1 + '位' : '—'}</span>
-            <span className="grow t-bold">{st.logged ? st.name + '（あなた）' : 'ログインすると順位が出ます'}</span>
-            <span className="t-bold t-nowrap">{st.logged ? val(rows[meIdx]) : ''}</span>
-          </div>
+          {!st.connected && <>
+            <div className="divider-label">あなたの順位</div>
+            <div className="rank-me">
+              <span className="rank-me-num">{meIdx >= 0 ? meIdx + 1 + '位' : '—'}</span>
+              <span className="grow t-bold">{meIdx >= 0 ? st.name + '（あなた）' : 'ログインすると順位が出ます'}</span>
+              <span className="t-bold t-nowrap">{meIdx >= 0 ? val(rows[meIdx]) : ''}</span>
+            </div>
+          </>}
           <button type="button" className="btn btn-outline" style={{ fontSize: 'var(--fs-body)', fontWeight: 700, letterSpacing: '0.04em' }} onClick={() => act.go('rankAll')}>
             全員のランキングを見る（{rows.length}人）
           </button>

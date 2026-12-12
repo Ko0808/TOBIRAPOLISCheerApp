@@ -25,9 +25,9 @@ export function HomeScreen() {
         </section>
         <section className="hero-hi">
           <div className="grow stack g4">
-            <div className="t-sm t-bold" style={{ letterSpacing: '0.08em' }}>今週の注目　{POINT_NAME}2倍</div>
+            <div className="t-sm t-bold" style={{ letterSpacing: '0.08em' }}>{st.connected ? '会場コード' : '今週の注目　' + POINT_NAME + '2倍'}</div>
             <div className="t-bold" style={{ fontSize: 'var(--fs-lg)', lineHeight: 1.5 }}>Clusterのイベントに参加する</div>
-            <div className="t-md">+400{POINT_NAME}　11/30まで</div>
+            <div className="t-md">{st.connected ? 'イベントで配られたコードを入力' : '+400' + POINT_NAME + '　11/30まで'}</div>
           </div>
           <button type="button" className="btn" onClick={() => act.openMission('j_ev')}>くわしく</button>
         </section>

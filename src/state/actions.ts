@@ -4,11 +4,22 @@ import type { AppState, LoginVia, Mission, NavKey, View } from '../types';
 import { mockMissions } from '../data';
 import { POINT_NAME } from '../logic/constants';
 import { fmt, nowLabel } from '../logic/format';
-import { decorate, startProgress } from '../logic/missions';
+import { decorate, EVENT_CODE_MISSION_ID, startProgress } from '../logic/missions';
 import { initialState, SIDE_MIN_KEY } from './initialState';
+import { PointsApiError, type createPointsApi, type PointAward } from '../firebase/points-api';
+import { supabase } from '../supabase/client';
 
 type Get = () => AppState;
 type Set = (patch: Partial<AppState>) => void;
+type Backend = ReturnType<typeof createPointsApi> & { signOut: () => Promise<void> };
+interface Account {
+  id: string;
+  email: string;
+  verified: boolean;
+  via: 'Google' | 'メール';
+  name: string;
+  avatar: string;
+}
 
 const byId = (id: string): Mission => {
   const m = mockMissions.find((x) => x.id === id);
@@ -20,7 +31,69 @@ function openExternal(url: string) {
   try { window.open(url, '_blank', 'noopener'); } catch { /* 開けなくても続ける */ }
 }
 
-export function createActions(get: Get, set: Set, isWide: () => boolean) {
+function historyItem(award: PointAward) {
+  return {
+    t: nowLabel(new Date(award.awardedAt)),
+    title: mockMissions.find((m) => m.id === award.missionId)?.title ?? 'ミッション達成',
+    pt: fmt(award.points),
+  };
+}
+
+export function createActions(get: Get, set: Set, isWide: () => boolean, backend: Backend | null = null) {
+  let pointsRequest = 0;
+
+  async function refreshPoints() {
+    const { accountId, logged } = get();
+    if (!backend || !accountId || !logged) return;
+    const request = ++pointsRequest;
+    set({ pointsStatus: 'loading' });
+    try {
+      const summary = await backend.getPoints(accountId);
+      if (get().accountId !== accountId || request !== pointsRequest) return;
+      set({
+        pt: summary.balance, pointsStatus: 'ready',
+        count: Object.fromEntries(summary.awards.map((award) => [award.missionId, 1])),
+        history: summary.awards.map(historyItem),
+      });
+    } catch {
+      if (get().accountId === accountId && request === pointsRequest) set({ pointsStatus: 'error' });
+    }
+  }
+
+  async function submitCode(id: string) {
+    const { accountId, logged, code, codePending } = get();
+    if (!backend || !accountId || !logged || codePending || (!supabase && id !== EVENT_CODE_MISSION_ID) || !code.trim()) return;
+    set({ codePending: true, codeError: '' });
+    try {
+      const result = await backend.claimCode(accountId, id, code);
+      const st = get();
+      if (st.accountId !== accountId || !st.logged) return;
+      pointsRequest += 1;
+      set({
+        pt: result.balance, pointsStatus: 'ready',
+        count: { ...st.count, [id]: 1 },
+        stage: { ...st.stage, [id]: '' },
+        history: st.count[id] ? st.history : [historyItem({ ...result, missionId: id }), ...st.history],
+        code: '',
+        toast: result.awardedNow ? '+' + fmt(result.points) + POINT_NAME : 'このミッションのポイントは受け取り済みです',
+      });
+    } catch (error) {
+      if (get().accountId !== accountId || !get().logged) return;
+      const reason = error instanceof PointsApiError ? error.message : '';
+      if (reason === 'mission_already_awarded') {
+        set({ code: '', toast: 'このミッションのポイントは受け取り済みです' });
+        void refreshPoints();
+      } else {
+        set({ codeError: reason === 'too_many_attempts'
+          ? 'コードの入力回数が上限に達しました。時間をおいて再度お試しください。'
+          : reason === 'invalid_event_code'
+          ? 'コードが正しいか、有効期限内かを確認してください。'
+          : 'ポイントの付与を確認できませんでした。同じコードをもう一度送信できます。' });
+      }
+    } finally {
+      if (get().accountId === accountId) set({ codePending: false });
+    }
+  }
   function gain(m: Mission, times: number, label?: string): Partial<AppState> {
     const st = get();
     const count = { ...st.count, [m.id]: (st.count[m.id] || 0) + times };
@@ -39,6 +112,7 @@ export function createActions(get: Get, set: Set, isWide: () => boolean) {
     const st = get();
     const m = byId(id);
     const seen = { ...st.seen, [id]: true };
+    if (st.sel !== id) set({ codeError: '' });
     if (isWide()) set({ view: 'missions', mtab: m.cat === 'daily' ? 'daily' : 'main', sel: id, seen, drawer: false });
     else set({ view: 'detail', sel: id, back: st.view === 'detail' ? st.back : st.view, seen, drawer: false });
   }
@@ -50,7 +124,10 @@ export function createActions(get: Get, set: Set, isWide: () => boolean) {
   function challenge(id: string) {
     const st = get();
     const m = view(id);
+    const supported = supabase ? ['j_ev', 'j_live', 'j_moku', 'v_q'].includes(id) : id === EVENT_CODE_MISSION_ID;
+    if (st.connected && !supported) { set({ toast: 'このミッションは準備中です' }); return; }
     if (!st.logged) { set({ view: 'login', after: st.view === 'detail' ? 'missions' : st.view, pendingId: id, drawer: false }); return; }
+    if (st.connected) { set({ stage: markStarted(id) }); openMission(id); return; }
     if (m.needX) { openMission(id); return; }
     if (m.kind === 'tutorial') { set({ tut: 0 }); return; }
     if (m.kind === 'survey') { set({ survey: true }); return; }
@@ -63,6 +140,7 @@ export function createActions(get: Get, set: Set, isWide: () => boolean) {
 
   function finish(id: string) {
     const st = get();
+    if (st.connected) { void submitCode(id); return; }
     const m = byId(id);
     if (m.kind === 'xcount') {
       const n = Math.min(m.step || 1, m.limit - (st.count[id] || 0));
@@ -81,7 +159,7 @@ export function createActions(get: Get, set: Set, isWide: () => boolean) {
 
   const go = (v: View) => set({ view: v, drawer: false, toast: '' });
 
-  function login(via: LoginVia, admin = false) {
+  function login(via: AppState['via'], admin = false) {
     const s = get();
     const u: Partial<AppState> = { logged: true, via, admin, drawer: false };
     if (s.pendingId) {
@@ -96,17 +174,52 @@ export function createActions(get: Get, set: Set, isWide: () => boolean) {
     set(u);
   }
 
+  function syncAccount(account: Account | null) {
+    const st = get();
+    if (!backend) return;
+    if (!account) {
+      if (!st.accountId) { set({ authReady: true }); return; }
+      pointsRequest += 1;
+      set({
+        ...initialState(true), authReady: true, dark: st.dark,
+        view: st.logged ? 'home' : st.view, after: st.after, pendingId: st.pendingId,
+        toast: st.logged ? 'ログアウトしました' : '',
+      });
+      return;
+    }
+    const changed = st.accountId !== account.id;
+    if (changed || (st.logged && !account.verified)) {
+      pointsRequest += 1;
+      set({ pt: 0, history: [], count: {}, stage: {}, pointsStatus: 'loading', code: '', codeError: '', codePending: false });
+    }
+    set({
+      accountId: account.id, accountEmail: account.email, authReady: true,
+      name: account.name, avatar: account.avatar, via: account.via, logged: account.verified,
+    });
+    if (account.verified && (changed || !st.logged)) {
+      if (st.view === 'login') login(account.via);
+      void refreshPoints();
+    }
+  }
+
   return {
     set,
     go,
     openMission,
     challenge,
     finish,
-    login,
+    login: (via: LoginVia, admin = false) => { if (!backend) login(via, admin); },
+    syncAccount,
+    refreshPoints,
     navPick: (k: NavKey) => set({ view: k, toast: '', drawer: false, sel: k === 'missions' ? null : get().sel }),
     goLogin: () => set({ view: 'login', after: get().view === 'login' ? 'home' : get().view, pendingId: null, drawer: false }),
     loginBack: () => { const a = get().after; set({ view: a && a !== 'login' ? a : 'home', pendingId: null }); },
-    logout: () => set({ logged: false, admin: false, adminTab: 'overview', view: 'home', drawer: false, toast: 'ログアウトしました。ゲストで見ています' }),
+    logout: () => {
+      if (backend) {
+        return backend.signOut().catch(() => set({ toast: 'ログアウトできませんでした。もう一度お試しください。' }));
+      }
+      set({ logged: false, admin: false, adminTab: 'overview', view: 'home', drawer: false, toast: 'ログアウトしました。ゲストで見ています' });
+    },
     drawerLogin: () => set({ view: 'login', after: get().view, drawer: false }),
     toast: (t: string) => set({ drawer: false, toast: t }),
     toggleDrawer: () => set({ drawer: !get().drawer }),

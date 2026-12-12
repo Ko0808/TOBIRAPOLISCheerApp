@@ -1,0 +1,20 @@
+{
+  "name": "tobirapolis-cheer-api",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/index.js",
+    "test": "npm run build && node --test test/api.test.mjs",
+    "test:emulators": "npm run build && node --test test/emulators.test.mjs"
+  },
+  "dependencies": {
+    "fastify": "^5.7.0",
+    "firebase-admin": "^13.6.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "~5.9.3"
+  }
+}

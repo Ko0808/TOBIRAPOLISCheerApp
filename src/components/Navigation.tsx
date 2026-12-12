@@ -83,7 +83,7 @@ export function Sidebar() {
         <button type="button" className="side-card" onClick={() => act.go('rewards')}>
           <span className="t-md t-sub">{st.name}さん</span>
           <span className="t-bold t-nowrap" style={{ fontSize: 'var(--fs-3xl)', letterSpacing: '0.02em' }}>
-            {fmt(st.pt)} <span className="t-sm t-point">{POINT_NAME}</span>
+            {st.pointsStatus === 'ready' ? fmt(st.pt) : '—'} <span className="t-sm t-point">{POINT_NAME}</span>
           </span>
           <Bar w={reward.barW} accent />
           <span className="t-sm t-sub">次の節目 {reward.nextLineText}　報酬を見る ›</span>

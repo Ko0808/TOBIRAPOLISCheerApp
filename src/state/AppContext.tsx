@@ -7,6 +7,12 @@ import { rewardLines } from '../logic/ranking';
 import { isWideNow, useIsWide } from '../hooks/useIsWide';
 import { createActions, type Actions } from './actions';
 import { initialState } from './initialState';
+import { getIdTokenResult, onIdTokenChanged, signOut } from 'firebase/auth';
+import { firebaseAuth } from '../firebase/client';
+import { createPointsApi } from '../firebase/points-api';
+import { oauthCallbackError, supabase } from '../supabase/client';
+import { createSupabasePointsApi } from '../supabase/points-api';
+import { readEntryRef } from '../logic/entryRef';
 
 interface AppCtx {
   st: AppState;
@@ -17,20 +23,97 @@ interface AppCtx {
   list: ReturnType<typeof listMissions>;
   start: ReturnType<typeof startProgress>;
   reward: ReturnType<typeof rewardLines>;
+  oauthError: string | null;
+  clearOauthError: () => void;
 }
 
 const Ctx = createContext<AppCtx | null>(null);
+const auth = supabase ? null : firebaseAuth;
+const backend = supabase ? createSupabasePointsApi(supabase) : auth && { ...createPointsApi(auth), signOut: () => signOut(auth) };
+let startSession: Promise<void> | null = null;
+
+function startSupabaseSession() {
+  if (!supabase) return Promise.resolve();
+  const client = supabase;
+  if (!startSession) startSession = (async () => {
+    const { data, error } = await client.auth.getSession();
+    if (error) throw error;
+    const returningFromGoogle = sessionStorage.getItem('tobira.oauthPending') === '1';
+    if (returningFromGoogle && data.session && !data.session.user.is_anonymous) {
+      const refreshed = await client.auth.refreshSession();
+      if (refreshed.error) throw refreshed.error;
+    }
+    sessionStorage.removeItem('tobira.oauthPending');
+    if (!data.session) {
+      const result = await client.auth.signInAnonymously();
+      if (result.error) throw result.error;
+    }
+    if (!returningFromGoogle) {
+      const result = await client.rpc('record_visit', { p_ref: readEntryRef().ref });
+      if (result.error) throw result.error;
+    }
+  })();
+  return startSession;
+}
 
 export function AppProvider({ children }: { children: ReactNode }) {
   // 操作は「最新の状態」を読む。書いた直後に読む操作もあるので、box の中身も同時に進める。
-  const [box] = useState(() => ({ st: initialState() }));
+  const [box] = useState(() => {
+    const state = initialState(!!backend);
+    if (supabase && oauthCallbackError) {
+      state.view = 'login';
+      const pendingId = sessionStorage.getItem('tobira.pendingMission');
+      state.pendingId = mockMissions.some((mission) => mission.id === pendingId) ? pendingId : null;
+    }
+    return { st: state };
+  });
   const [st, setSt] = useState<AppState>(box.st);
+  const [oauthError, setOauthError] = useState(oauthCallbackError);
   const wide = useIsWide();
   const [act] = useState(() => createActions(
     () => box.st,
     (patch) => { box.st = { ...box.st, ...patch }; setSt(box.st); },
     isWideNow,
+    backend,
   ));
+
+  useEffect(() => {
+    if (!auth) return;
+    let revision = 0;
+    const unsubscribe = onIdTokenChanged(auth, async (user) => {
+      const received = ++revision;
+      if (!user) { act.syncAccount(null); return; }
+      try {
+        const token = await getIdTokenResult(user);
+        if (received !== revision) return;
+        act.syncAccount({
+          id: user.uid, name: user.displayName || '応援メンバー', email: user.email || '',
+          verified: token.claims.email_verified === true, avatar: user.photoURL || '',
+          via: token.signInProvider === 'google.com' ? 'Google' : 'メール',
+        });
+      } catch {
+        if (received !== revision) return;
+        act.syncAccount(null);
+        act.toast('ログイン状態を確認できませんでした。もう一度ログインしてください。');
+      }
+    });
+    return () => { revision += 1; unsubscribe(); };
+  }, [act]);
+
+  useEffect(() => {
+    if (!supabase) return;
+    const client = supabase;
+    const { data: { subscription } } = client.auth.onAuthStateChange((_event, session) => {
+      const user = session?.user;
+      if (!user || user.is_anonymous) { act.syncAccount(null); return; }
+      const pendingId = sessionStorage.getItem('tobira.pendingMission');
+      if (pendingId) { act.set({ pendingId, view: 'login' }); sessionStorage.removeItem('tobira.pendingMission'); }
+      act.syncAccount({ id: user.id, name: user.user_metadata.full_name || '応援メンバー', email: user.email || '',
+        verified: true, avatar: user.user_metadata.avatar_url || '', via: 'Google' });
+    });
+    void startSupabaseSession().catch(() => act.toast('接続できませんでした。時間をおいて再読み込みしてください。'));
+    return () => subscription.unsubscribe();
+  }, [act]);
 
   // ダークモードは :root の data-theme で切りかえる（色は theme/tokens.css）
   useEffect(() => { document.documentElement.dataset.theme = st.dark ? 'dark' : 'light'; }, [st.dark]);
@@ -40,8 +123,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const missions = mockMissions.map((m) => decorate(m, st, start.clear));
     const byId: Record<string, MissionView> = {};
     missions.forEach((m) => { byId[m.id] = m; });
-    return { st, act, wide, missions, byId, list: listMissions(missions, st), start, reward: rewardLines(st.pt) };
-  }, [st, act, wide]);
+    return { st, act, wide, missions, byId, list: listMissions(missions, st), start, reward: rewardLines(st.pt),
+      oauthError, clearOauthError: () => setOauthError(null) };
+  }, [st, act, wide, oauthError]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

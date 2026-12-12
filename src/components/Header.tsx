@@ -9,17 +9,18 @@ import { Bar } from './parts';
 export function Header() {
   const { st, act, wide, start, reward } = useApp();
   const unread = st.readAll ? 0 : mockNotices.notices.length + (st.extraNotice ? 1 : 0);
-  const showStart = st.logged && !start.clear && ['home', 'missions', 'detail', 'ranking', 'mypage', 'events'].includes(st.view);
+  const showStart = st.logged && !st.connected && !start.clear && ['home', 'missions', 'detail', 'ranking', 'mypage', 'events'].includes(st.view);
+  const pointText = st.pointsStatus === 'ready' ? fmt(st.pt) : '—';
   const ring = `conic-gradient(var(--c-accent) 0 ${Math.round((start.done / start.total) * 360)}deg, var(--c-track) 0)`;
   return (
     <header className="hdr">
       {!wide && (
         st.logged ? (
           // 押せる所を 48px 以上にするため、「TOBIRAPOLIS」の行もボタンの中に入れている
-          <button type="button" className="hdr-pt grow" onClick={() => act.go('rewards')} aria-label={fmt(st.pt) + POINT_NAME + '　報酬を見る'}>
+          <button type="button" className="hdr-pt grow" onClick={() => act.go('rewards')} aria-label={pointText + POINT_NAME + '　報酬を見る'}>
             <span className="t-brand" aria-hidden="true">TOBIRAPOLIS</span>
             <span className="row g6 t-nowrap" style={{ alignItems: 'baseline' }}>
-              <span className="hdr-pt-num">{fmt(st.pt)}</span>
+              <span className="hdr-pt-num">{pointText}</span>
               <span className="hdr-pt-name">{POINT_NAME}</span>
             </span>
             <Bar w={reward.barW} thin />
