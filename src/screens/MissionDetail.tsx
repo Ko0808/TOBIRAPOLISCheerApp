@@ -35,7 +35,7 @@ export function MissionDetail({ m }: { m: MissionView }) {
         <dt>もらえる{POINT_NAME}</dt><dd className="t-bold t-point">{help ? '運営が確認して決定' : m.ptShow}</dd>
         <dt>確かめ方</dt><dd>{m.how}</dd>
         <dt>回数</dt><dd>{help ? '依頼ごとに申請' : m.limitText}</dd>
-        <dt>みんなの達成</dt><dd>{m.nText}</dd>
+        <dt>みんなの達成</dt><dd>{real ? (real.byMission[m.id] || 0).toLocaleString('ja-JP') + '回' : m.nText}</dd>
       </dl>
       {m.needLogin && available && <div className="dashed">ゲストでも見られます。チャレンジするとログイン画面に進みます。</div>}
       {!available && !help && <div className="dashed">このミッションは準備中です。</div>}
