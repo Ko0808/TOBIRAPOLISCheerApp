@@ -36,13 +36,20 @@ function Tooltip({ x, w, children }: { x: number; w: number; children: ReactNode
   return <div className="viz-tip" role="status" aria-live="polite" style={{ left }}>{children}</div>;
 }
 
-/** 日付を横軸にした折れ線。系列ごとに線を引き、線の右はしに名前を出す。マウスを乗せると縦の線と値が出る */
-export function LineChart({ labels, fulls, series, unit, label }: { labels: string[]; fulls: string[]; series: Series[]; unit: string; label: string }) {
+/** 日付を横軸にした折れ線。系列ごとに線を引き、線の右はしに名前を出す。マウスを乗せると縦の線と値が出る。
+ *  stack を付けると、系列を下から積み上げた面にする（合計と、その中の内訳の厚みが同時に見える）。
+ *  percent を付けると、積み上げを1日ごとの割合（合計＝100%）にする */
+export function LineChart({ labels, fulls, series: raw, unit, label, stack = false, percent = false }: { labels: string[]; fulls: string[]; series: Series[]; unit: string; label: string; stack?: boolean; percent?: boolean }) {
   const [ref, w] = useWidth<HTMLDivElement>();
   const [hi, setHi] = useState<number | null>(null);
   const n = labels.length;
-  const max = Math.max(1, ...series.flatMap((s) => s.values));
-  const { top, step } = niceTicks(max);
+  const totals = labels.map((_, i) => raw.reduce((a, s) => a + (s.values[i] || 0), 0));
+  const series = percent ? raw.map((s) => ({ ...s, values: s.values.map((v, i) => (totals[i] ? Math.round((v / totals[i]) * 1000) / 10 : 0)) })) : raw;
+  // 積み上げのときの、各系列の下の線と上の線
+  const lows = series.map((_, k) => labels.map((__, i) => (stack ? series.slice(0, k).reduce((a, s) => a + s.values[i], 0) : 0)));
+  const highs = series.map((s, k) => s.values.map((v, i) => (stack ? lows[k][i] + v : v)));
+  const max = percent ? 100 : Math.max(1, ...highs.flat());
+  const { top, step } = percent ? { top: 100, step: 25 } : niceTicks(max);
   const iw = w - PAD.l - PAD.r;
   const ih = H - PAD.t - PAD.b;
   const xAt = (i: number) => PAD.l + (n <= 1 ? iw / 2 : (iw * i) / (n - 1));
@@ -50,8 +57,10 @@ export function LineChart({ labels, fulls, series, unit, label }: { labels: stri
   const ticks = Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step);
   const every = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(iw / 64))));
   const path = (vals: number[]) => vals.map((v, i) => (i ? 'L' : 'M') + xAt(i).toFixed(1) + ' ' + yAt(v).toFixed(1)).join(' ');
-  // 右はしの名前が重ならないように、近いときは上下にずらす
-  const ends = series.map((s) => ({ s, y: yAt(s.values[n - 1] ?? 0) })).sort((a, b) => a.y - b.y);
+  const area = (k: number) => highs[k].map((v, i) => (i ? 'L' : 'M') + xAt(i).toFixed(1) + ' ' + yAt(v).toFixed(1)).join(' ')
+    + [...lows[k]].reverse().map((v, j) => ' L' + xAt(n - 1 - j).toFixed(1) + ' ' + yAt(v).toFixed(1)).join('') + ' Z';
+  // 右はしの名前が重ならないように、近いときは上下にずらす（積み上げは帯のまん中に置く）
+  const ends = series.map((s, k) => ({ s, y: yAt(stack ? (lows[k][n - 1] + highs[k][n - 1]) / 2 : s.values[n - 1] ?? 0) })).sort((a, b) => a.y - b.y);
   for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 16) ends[i].y = ends[i - 1].y + 16;
 
   const onMove = (e: React.PointerEvent<SVGRectElement>) => {
@@ -76,20 +85,21 @@ export function LineChart({ labels, fulls, series, unit, label }: { labels: stri
         {ticks.map((t) => (
           <g key={t}>
             <line x1={PAD.l} x2={w - PAD.r} y1={yAt(t)} y2={yAt(t)} className={t === 0 ? 'viz-base' : 'viz-grid'} />
-            <text x={PAD.l - 6} y={yAt(t) + 4} textAnchor="end" className="viz-tick">{t}</text>
+            <text x={PAD.l - 6} y={yAt(t) + 4} textAnchor="end" className="viz-tick">{t}{percent ? '%' : ''}</text>
           </g>
         ))}
         {labels.map((l, i) => (i % every === 0 && n - 1 - i >= every / 2) || i === n - 1 ? (
           <text key={fulls[i]} x={xAt(i)} y={H - 8} textAnchor="middle" className="viz-tick">{l}</text>
         ) : null)}
-        {series.map((s) => <path key={s.key} d={path(s.values)} className="viz-line" style={{ stroke: s.color }} />)}
+        {stack && series.map((s, k) => <path key={'a' + s.key} d={area(k)} className="viz-area" style={{ fill: s.color }} />)}
+        {series.map((s, k) => <path key={s.key} d={path(highs[k])} className="viz-line" style={{ stroke: s.color }} />)}
         {ends.map(({ s, y }) => (
           <text key={s.key} x={w - PAD.r + 8} y={y + 4} className="viz-end">{s.name}</text>
         ))}
         {hi !== null && (
           <g pointerEvents="none">
             <line x1={xAt(hi)} x2={xAt(hi)} y1={PAD.t} y2={PAD.t + ih} className="viz-cross" />
-            {series.map((s) => <circle key={s.key} cx={xAt(hi)} cy={yAt(s.values[hi])} r={5} className="viz-dot" style={{ fill: s.color }} />)}
+            {series.map((s, k) => <circle key={s.key} cx={xAt(hi)} cy={yAt(highs[k][hi])} r={5} className="viz-dot" style={{ fill: s.color }} />)}
           </g>
         )}
         <rect x={PAD.l} y={PAD.t} width={iw} height={ih} fill="transparent" onPointerMove={onMove} onPointerDown={onMove} onPointerLeave={() => setHi(null)} />
@@ -97,10 +107,10 @@ export function LineChart({ labels, fulls, series, unit, label }: { labels: stri
       {hi !== null && (
         <Tooltip x={xAt(hi)} w={w}>
           <div className="t-xs t-sub">{fulls[hi]}</div>
-          {series.map((s) => (
-            <div key={s.key} className="row g6 t-sm"><span className="viz-key" style={{ background: s.color }} /><span className="grow">{s.name}</span><span className="t-bold">{s.values[hi]}{unit}</span></div>
+          {[...raw].reverse().map((s) => (
+            <div key={s.key} className="row g6 t-sm"><span className="viz-key" style={{ background: s.color }} /><span className="grow">{s.name}</span><span className="t-bold">{s.values[hi]}{unit}</span>{raw.length > 1 && <span className="t-sub">{totals[hi] ? Math.round((s.values[hi] / totals[hi]) * 100) : 0}%</span>}</div>
           ))}
-          {series.length > 1 && <div className="t-xs t-sub">合計 {series.reduce((a, s) => a + s.values[hi], 0)}{unit}</div>}
+          {raw.length > 1 && <div className="t-xs t-sub">合計 {totals[hi]}{unit}</div>}
         </Tooltip>
       )}
     </div>

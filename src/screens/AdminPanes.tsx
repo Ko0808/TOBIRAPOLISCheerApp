@@ -12,7 +12,9 @@ import { BackButton } from '../components/parts';
 import { LineChart, SortTable, type Col } from '../components/Charts';
 import { sampleHistory } from '../logic/daily-sample';
 import { adminApi } from '../supabase/admin';
-import type { HistoryRow } from '../supabase/admin-api';
+import type { EventCode, HistoryRow } from '../supabase/admin-api';
+import { SUPABASE_CODE_MISSIONS } from '../logic/missions';
+import { supabase } from '../supabase/client';
 
 const mdOf = (day: string) => Number(day.slice(5, 7)) + '/' + Number(day.slice(8, 10));
 
@@ -69,6 +71,50 @@ function MissionActions({ title, onRemove }: { title: string; onRemove: () => vo
   );
 }
 
+
+const HOURS: { h: number; label: string }[] = [{ h: 3, label: '3時間' }, { h: 24, label: '24時間' }, { h: 168, label: '7日' }];
+const untilText = (iso: string) => new Date(iso).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) + 'まで';
+
+/** コードで達成するミッションの、今のコードと「コードを出す」。本番は Supabase に入れ、デモはこの画面の中だけ */
+function CodeIssuer({ m, live, current, onIssued }: { m: Mission; live: boolean; current?: EventCode; onIssued: () => void }) {
+  const { act } = useApp();
+  const [open, setOpen] = useState(false);
+  const [code, setCode] = useState('');
+  const [hours, setHours] = useState(24);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const can = !live || SUPABASE_CODE_MISSIONS.has(m.id);
+  const now = live ? current?.code : m.eventCode;
+  const issue = async () => {
+    setErr('');
+    if (!live) { act.setMissionCode(m.id, code); setOpen(false); return; }
+    if (!adminApi) return;
+    setBusy(true);
+    try { await adminApi.issueCode(m.id, code, hours); setOpen(false); onIssued(); }
+    catch (e) { setErr(String((e as Error).message).includes('code_in_use') ? 'このコードはほかのミッションで使われています。作り直してください。' : 'コードを出せませんでした。もう一度お試しください。'); }
+    finally { setBusy(false); }
+  };
+  if (!can) return <span className="t-xs t-sub">本番ではコードを出せないミッションです</span>;
+  return (
+    <div className="code-issuer stack g4">
+      <div className="row g8" style={{ flexWrap: 'wrap' }}>
+        {now ? <span className="t-sm">コード <b className="code-now">{now}</b>{live && current && <span className="t-xs t-sub">　{untilText(current.until)}</span>}</span> : <span className="t-sm t-sub">コードはまだありません</span>}
+        {!open && <button type="button" className="btn btn-outline" style={{ padding: '0 12px', minHeight: 36 }} onClick={() => { setCode(makeEventCode()); setOpen(true); }}>{now ? 'コードを出し直す' : 'コードを出す'}</button>}
+      </div>
+      {open && (
+        <div className="row g8" style={{ flexWrap: 'wrap' }}>
+          <output className="admin-code-value">{code}</output>
+          <button type="button" className="btn btn-outline" style={{ padding: '0 12px', minHeight: 36 }} onClick={() => setCode(makeEventCode())}>作り直す</button>
+          {live && <label className="row g6 t-sm">使える時間<select className="select" value={hours} onChange={(e) => setHours(Number(e.target.value))}>{HOURS.map((o) => <option key={o.h} value={o.h}>{o.label}</option>)}</select></label>}
+          <button type="button" className="btn btn-primary" style={{ padding: '0 14px', minHeight: 36 }} disabled={busy} onClick={() => void issue()}>{busy ? '出しています…' : 'このコードを出す'}</button>
+          <button type="button" className="btn btn-outline" style={{ padding: '0 12px', minHeight: 36 }} onClick={() => setOpen(false)}>やめる</button>
+        </div>
+      )}
+      {err && <p className="t-xs ev-time-err" role="alert">{err}</p>}
+    </div>
+  );
+}
+
 export function MissionsAdmin() {
   const { act, st } = useApp();
   const [title, setTitle] = useState('');
@@ -91,6 +137,15 @@ export function MissionsAdmin() {
     return () => document.removeEventListener('pointerdown', close);
   }, []);
   const [open, setOpen] = useState(false);   // 足す欄は押したときだけ出す（一覧を先に見せる）
+  const live = !!supabase && !!adminApi;
+  const [codes, setCodes] = useState<EventCode[]>([]);
+  const [codeRev, setCodeRev] = useState(0);
+  useEffect(() => {
+    if (!live || !adminApi) return;
+    let alive = true;
+    void adminApi.eventCodes().then((r) => { if (alive && r) setCodes(r); });
+    return () => { alive = false; };
+  }, [live, codeRev]);
   const list = mockMissions.filter((m) => m.cat !== 'daily');
   const term = query.trim().normalize('NFKC').toLocaleLowerCase();
   const filtered = list.filter((m) => [m.title, m.desc, CAT_LABELS[m.cat], KIND_LABEL[m.kind]]
@@ -176,8 +231,9 @@ export function MissionsAdmin() {
           <div key={m.id} className="row g10 admin-mission-row" style={{ minHeight: 'var(--tap-lg)', flexWrap: 'wrap' }}>
             <span className="grow stack g2" style={{ minWidth: 200 }}>
               <span className="t-md t-bold">{m.title}</span>
-              <span className="t-xs t-sub">{CAT_LABELS[m.cat]}　+{fmt(m.pt)}　{m.eventCode ? <>コード <b style={{ color: 'var(--c-text)' }}>{m.eventCode}</b></> : KIND_LABEL[m.kind]}</span>
+              <span className="t-xs t-sub">{CAT_LABELS[m.cat]}　+{fmt(m.pt)}　{KIND_LABEL[m.kind]}</span>
             </span>
+            {m.kind === 'code' && <CodeIssuer m={m} live={live} current={codes.find((c) => c.mission === m.id)} onIssued={() => setCodeRev((v) => v + 1)} />}
             {confirmId === m.id ? (
               <span className="row g6">
                 <button type="button" className="btn btn-danger" style={{ padding: '0 14px' }} onClick={() => { act.removeMission(m.id); setConfirmId(null); }}>消す</button>

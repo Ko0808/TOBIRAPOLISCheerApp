@@ -4,7 +4,8 @@ import { CAT_LABELS } from './constants';
 import { fmt } from './format';
 import { supabase } from '../supabase/client';
 
-const SUPABASE_CODE_MISSIONS = new Set(['j_ev', 'j_live', 'j_moku', 'v_q']);
+/** Supabase の missions にあって、コードで達成できるミッション */
+export const SUPABASE_CODE_MISSIONS = new Set(['j_ev', 'j_live', 'j_moku', 'v_q']);
 
 /** 一覧・詳細・操作で共有する、この接続先でのミッションの進め方。 */
 function missionFlow(m: Mission, connected: boolean): MissionView['flow'] {

@@ -8,7 +8,7 @@ import type { AdminView } from '../hooks/useAdminData';
 import type { DailyRow, PersonRow } from '../supabase/admin-api';
 import { AGE_BANDS } from '../logic/daily-sample';
 import { fmt } from '../logic/format';
-import { Funnel, LineChart, PieChart, SortTable, type Col, type Part, type Series, type Stage } from '../components/Charts';
+import { Funnel, LineChart, PieChart, type Col, type Part, type Series, type Stage } from '../components/Charts';
 
 type Metric = 'visitors' | 'newUsers' | 'achievements';
 type Range = 7 | 28 | 90 | 0;
@@ -93,6 +93,7 @@ export function Insights({ d }: { d: AdminView }) {
   const [metric, setMetric] = useState<Metric>('visitors');
   const [split, setSplit] = useState<'ref' | 'age'>('ref');
   const [showTable, setShowTable] = useState(false);
+  const [view, setView] = useState<'stack' | 'pct'>('stack');
   const refItems = d.entries.map((e) => ({ key: e.ref, label: e.ref ? e.ref + ' ' + e.label : e.label, color: REF_COLOR[e.ref] || 'var(--viz-5)' }));
   const ageItems = AGE_BANDS.map((a, i) => ({ key: a, label: a, color: AGE_COLOR[i] }));
   const [fRefs, setFRefs] = useState<string[]>(refItems.map((i) => i.key));
@@ -100,6 +101,8 @@ export function Insights({ d }: { d: AdminView }) {
   const hasAge = SHOW_AGE && d.people.some((p) => p.age !== null);
 
   const all = d.daily;
+  const today = all[all.length - 1];
+  const yday = all[all.length - 2];
   const span = range || all.length;
   const cur = all.slice(-span);
   const prev = range ? all.slice(-span * 2, -span) : [];
@@ -181,6 +184,17 @@ export function Insights({ d }: { d: AdminView }) {
         <Pills<Grain> label="まとめ方" value={g} onPick={setGrain} items={[{ key: 'day', label: '日ごと' }, { key: 'week', label: '週ごと' }]} disabled={(k) => (k === 'week' && range === 7 ? '7日では週にまとめられません' : null)} />
       </div>
 
+      {today && (
+        <section className="card today-strip" aria-label={'今日（' + md(today.day) + '）の数'}>
+          <h2 className="h-card">今日<span className="t-sm t-sub" style={{ fontWeight: 400 }}>　{md(today.day)}・日本時間</span></h2>
+          <dl className="today-nums">
+            {([['来訪者', today.visitors, '人', yday?.visitors], ['新しく来た人', today.newUsers, '人', yday?.newUsers], ['アカウント登録', today.google, '人', yday?.google], ['達成', today.achievements, '件', yday?.achievements]] as const).map(([k, v, u, y]) => (
+              <div key={k}><dt className="t-sm t-sub">{k}</dt><dd><b className="today-num">{fmt(v)}</b>{u}{y !== undefined && <span className="t-xs t-sub">　きのう {fmt(y)}</span>}</dd></div>
+            ))}
+          </dl>
+        </section>
+      )}
+
       <div className="grid-kpi" role="group" aria-label="グラフにする数（押すと下のグラフが替わる）">
         {METRICS.map((m) => (
           <button key={m.key} type="button" aria-pressed={metric === m.key} className="card kpi kpi-pick" onClick={() => setMetric(m.key)}>
@@ -203,9 +217,22 @@ export function Insights({ d }: { d: AdminView }) {
             {showTable ? '表をしまう' : '表で見る'}
           </button>
         </div>
-        <LineChart labels={buckets.map((b) => md(b[0].day))} fulls={fulls} series={series} unit={M.unit} label={M.label} />
-        <p className="t-xs t-sub">{M.note}。「アカウント登録した人」は、いま Google でつないでいる人です。日付は日本時間で区切ります。マウスを乗せるか左右のキーで値が出ます。表は並べかえできます。</p>
-        {showTable && <SortTable rows={dayRows} cols={dayCols} initial={{ key: 'key', desc: true }} caption={M.label + 'の表'} rowKey={(r) => r.key} />}
+        <Pills<'stack' | 'pct'> label="見せ方" value={view} onPick={setView} items={[{ key: 'stack', label: '人数（積み上げ）' }, { key: 'pct', label: '割合（%）' }]} />
+        <LineChart labels={buckets.map((b) => md(b[0].day))} fulls={fulls} series={series} unit={M.unit} label={M.label} stack percent={view === 'pct'} />
+        <p className="t-xs t-sub">{M.note}。下の濃い帯が「アカウント登録した人」（いま Google でつないでいる人）、上の薄い帯が「登録していない人」で、いちばん上の線が合計です。{view === 'pct' ? '割合では、1日ごとの合計を100%にして、登録した人の割合の変化を見ます。' : '「割合（%）」にすると、登録した人の割合の変化が見やすくなります。'}日付は日本時間で区切ります。マウスを乗せるか左右のキーで値が出ます。</p>
+        {showTable && (
+          <div className="viz-table-wrap" tabIndex={0} role="region" aria-label={M.label + 'の表（横に動かせます）'}>
+            <table className="viz-table viz-table-t">
+              <caption className="sr-only">{M.label + 'の表。行が項目、列が' + (g === 'day' ? '日付' : '週')}</caption>
+              <thead><tr><th scope="col">{g === 'day' ? '日付' : '週'}</th>{dayRows.map((r) => <th key={r.key} scope="col" title={r.label}>{md(r.key)}{g === 'week' ? '〜' : ''}</th>)}</tr></thead>
+              <tbody>
+                {dayCols.filter((c) => c.key !== 'key').map((c) => (
+                  <tr key={c.key}><th scope="row">{c.label}</th>{dayRows.map((r) => <td key={r.key}>{c.get(r)}</td>)}</tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       <div className="grid-hero">

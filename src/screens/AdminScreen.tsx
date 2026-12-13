@@ -11,7 +11,7 @@ import { EventsAdmin, MemberPage, MissionsAdmin } from './AdminPanes';
 import { Insights } from './AdminInsights';
 import { Icon } from '../components/Icon';
 import { supabase } from '../supabase/client';
-import { AdminHelp } from '../components/AdminHelp';
+import { AdminHelp, HelpText } from '../components/AdminHelp';
 
 const A = mockAdmin;
 
@@ -111,7 +111,7 @@ function ThanksApprove() {
   const waiting = A.approvals.filter((a) => !st.approved[a.id]).length;
   return (
     <div className="stack g12">
-      <div className="t-md t-sub">手伝った内容と成果物を確かめて承認すると、本人にお礼の通知が届きます。成果物のリンクは、申請した人が手伝いの申請で付けたものです（見本では Googleドライブの入口に飛びます）。通知の文は下で書きかえられます（全員に同じ文。1人ずつの文は書きません）。</div>
+      <div className="t-md t-sub">手伝った内容と成果物を確かめて承認すると、本人にお礼の通知が届きます。名前を押すとその人のまとめ、内容を押すと全文が出ます。通知の文は下で書きかえられます（全員に同じ文。1人ずつの文は書きません）。</div>
       <section className="card stack g8 pad">
         <label htmlFor="thanks-text" className="h-card">届く通知の文</label>
         <textarea id="thanks-text" className="textarea" rows={2} maxLength={120} value={st.thanksText} onChange={(e) => act.set({ thanksText: e.target.value })} />
@@ -124,30 +124,25 @@ function ThanksApprove() {
           const ok = !!st.approved[a.id];
           const who = A.participants.find((p) => p.name === a.name);
           return (
-            <article key={a.id} className="help-card stack g8" aria-label={a.name + 'さんの申請'}>
-              <div className="row g8" style={{ flexWrap: 'wrap', alignItems: 'baseline' }}>
-                <span className="t-bold" style={{ fontSize: 'var(--fs-lg)' }}>{a.name}</span>
-                <span className="t-xs t-sub">{a.at} に申請・{a.mission}</span>
-                {who && <span className="t-xs t-sub">達成 {who.ach}回・これまで承認された手伝い {(who.ach % 3) + 1}回</span>}
-                {who && <button type="button" className="btn-link t-sm push" onClick={() => act.openMemberFrom(who.id)}>この人のまとめを見る ›</button>}
-              </div>
-              <div className="help-desc">
-                <span className="label">手伝った内容</span>
-                <p className="t-md" style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{a.text}</p>
-              </div>
-              {i % 3 !== 2
-                ? <a className="btn btn-outline self-start help-link" href="https://drive.google.com/" target="_blank" rel="noopener noreferrer">成果物を開く（Googleドライブ）↗</a>
-                : <p className="t-xs t-sub" style={{ margin: 0 }}>成果物のリンクはありません。</p>}
-              <button
-                type="button"
-                className="btn self-start"
-                disabled={ok}
-                style={{ padding: '0 14px', fontWeight: 700, background: ok ? 'var(--c-ok-bg)' : 'var(--c-accent)', color: ok ? 'var(--c-ok-text)' : 'var(--c-accent-text)' }}
-                onClick={() => act.approve(a.id)}
-              >
-                {ok ? '承認済み・お礼を送った' : '承認してお礼を送る'}
-              </button>
-            </article>
+            <div key={a.id} className="help-row" role="group" aria-label={a.name + 'さんの申請'}>
+              <span className="help-who">
+                {who ? <button type="button" className="btn-link help-name" title="この人のまとめを見る" onClick={() => act.openMemberFrom(who.id)}>{a.name}</button> : <span className="t-bold">{a.name}</span>}
+                <span className="t-xs t-sub">{a.at}</span>
+              </span>
+              <span className="help-body"><HelpText text={a.text} />
+              <span className="help-link-cell">{i % 3 !== 2 ? <a className="help-link" href="https://drive.google.com/" target="_blank" rel="noopener noreferrer">成果物 ↗<span className="t-xs t-sub">Googleドライブ</span></a> : <span className="t-xs t-sub">リンクなし</span>}</span></span>
+              <span className="row g6 help-act">
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={ok}
+                  style={{ padding: '0 14px', fontWeight: 700, background: ok ? 'var(--c-ok-bg)' : 'var(--c-accent)', color: ok ? 'var(--c-ok-text)' : 'var(--c-accent-text)' }}
+                  onClick={() => act.approve(a.id)}
+                >
+                  {ok ? '承認済み' : '承認'}
+                </button>
+              </span>
+            </div>
           );
         })}
       </section>

@@ -15,6 +15,8 @@ export interface DailyRow {
 }
 /** 内訳と流れの図に使う、1人ずつの記録。depth は 0 開いただけ、1 達成あり（応援まで）、2 参加まで、3 制作・手伝いまで */
 export interface PersonRow { id: string; ref: string; google: boolean; depth: number; age: string | null; first: string; ach: number }
+/** 今使えるイベントのコード。until は有効期限（ISO） */
+export interface EventCode { mission: string; code: string; until: string }
 /** 参加者の達成の履歴 */
 export interface HistoryRow { mission: string; title: string; pt: number; at: string }
 
@@ -54,6 +56,18 @@ export function createAdminApi(client: SupabaseClient) {
         mission: String(r.mission_id), title: String(r.title || r.mission_id), pt: num(r.pt),
         at: new Date(String(r.achieved_at)).toLocaleDateString('sv-SE', { timeZone: 'Asia/Tokyo' }),
       }));
+    },
+    /** 今使えるイベントのコード（20261213070000_admin_review.sql） */
+    async eventCodes(): Promise<EventCode[] | null> {
+      const { data, error } = await client.rpc('admin_event_codes');
+      if (error || !Array.isArray(data)) return null;
+      return data.map((r: Record<string, unknown>) => ({ mission: String(r.mission_id), code: String(r.code), until: String(r.valid_until) }));
+    },
+    /** イベントのコードを出す。失敗したら理由（code_in_use など）を投げる */
+    async issueCode(mission: string, code: string, hours: number): Promise<string> {
+      const { data, error } = await client.rpc('admin_issue_code', { p_mission_id: mission, p_code: code, p_hours: hours });
+      if (error) throw new Error(error.message);
+      return String(data);
     },
     async participants(): Promise<Participant[] | null> {
       const { data, error } = await client.rpc('admin_participants');

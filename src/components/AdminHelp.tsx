@@ -10,6 +10,15 @@ interface Request { id: string; name: string; description: string; created_at: s
 const safeLink = (v?: string | null) => (v && /^https:\/\/\S+$/.test(v) ? v : null);
 const linkKind = (v: string) => (/drive\.google\.com|docs\.google\.com/.test(v) ? 'Googleドライブ' : new URL(v).hostname);
 
+/** 手伝った内容。長いときは2行で切って、押すと全文 */
+export function HelpText({ text }: { text: string }) {
+  const [full, setFull] = useState(false);
+  const long = text.length > 60 || text.includes('\n');
+  return long
+    ? <button type="button" className={'help-text' + (full ? ' full' : '')} aria-expanded={full} onClick={() => setFull(!full)}>{text}</button>
+    : <span className="help-text">{text}</span>;
+}
+
 export function AdminHelp() {
   const { act } = useApp();
   const [requests, setRequests] = useState<Request[] | null>(null);
@@ -54,25 +63,18 @@ export function AdminHelp() {
         const link = safeLink(r.link);
         const amount = Number(half(points[r.id] || ''));
         const okAmount = Number.isInteger(amount) && amount >= 1 && amount <= 100000;
-        return <article key={r.id} className="help-card stack g8" aria-label={r.name + 'さんの申請'}>
-          <div className="row g8" style={{ flexWrap: 'wrap', alignItems: 'baseline' }}>
-            <span className="t-bold" style={{ fontSize: 'var(--fs-lg)' }}>{r.name}</span>
-            <span className="t-xs t-sub">{new Date(r.created_at).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} に申請</span>
-            {r.ach !== undefined && <span className="t-xs t-sub">達成 {r.ach}回・これまで承認された手伝い {r.helps_approved ?? 0}回</span>}
-            {r.user_id && <button type="button" className="btn-link t-sm push" onClick={() => act.openMemberFrom(r.user_id!)}>この人のまとめを見る ›</button>}
-          </div>
-          <div className="help-desc">
-            <span className="label">手伝った内容</span>
-            <p className="t-md" style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{r.description}</p>
-          </div>
-          {link
-            ? <a className="btn btn-outline self-start help-link" href={link} target="_blank" rel="noopener noreferrer">成果物を開く（{linkKind(link)}）↗</a>
-            : <p className="t-xs t-sub" style={{ margin: 0 }}>成果物のリンクはありません。</p>}
-          <div className="row g8" style={{ flexWrap: 'wrap' }}>
-            <label className="row g8">付与ポイント <input className="input" style={{ width: 120 }} type="text" inputMode="numeric" value={points[r.id] || ''} aria-invalid={!!points[r.id] && !okAmount} onChange={(e) => setPoints({ ...points, [r.id]: e.target.value })} /></label>
-            <button type="button" className="btn btn-primary" disabled={!!busy || !okAmount || !thanks.trim()} onClick={() => void approve(r.id)}>{busy === r.id ? '承認中…' : '承認してお礼を送る'}</button>
-          </div>
-        </article>;
+        return <div key={r.id} className="help-row" role="group" aria-label={r.name + 'さんの申請'}>
+          <span className="help-who">
+            {r.user_id ? <button type="button" className="btn-link help-name" title="この人のまとめを見る" onClick={() => act.openMemberFrom(r.user_id!)}>{r.name}</button> : <span className="t-bold">{r.name}</span>}
+            <span className="t-xs t-sub">{new Date(r.created_at).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
+          </span>
+          <span className="help-body"><HelpText text={r.description} />
+          <span className="help-link-cell">{link ? <a className="help-link" href={link} target="_blank" rel="noopener noreferrer" title={link}>成果物 ↗<span className="t-xs t-sub">{linkKind(link)}</span></a> : <span className="t-xs t-sub">リンクなし</span>}</span></span>
+          <span className="row g6 help-act">
+            <input className="input help-pt" type="text" inputMode="numeric" placeholder="pt" aria-label={r.name + 'さんに付けるポイント'} value={points[r.id] || ''} aria-invalid={!!points[r.id] && !okAmount} onChange={(e) => setPoints({ ...points, [r.id]: e.target.value })} />
+            <button type="button" className="btn btn-primary" style={{ padding: '0 14px' }} disabled={!!busy || !okAmount || !thanks.trim()} onClick={() => void approve(r.id)}>{busy === r.id ? '承認中…' : '承認'}</button>
+          </span>
+        </div>;
       })}
     </section>
   </div>;

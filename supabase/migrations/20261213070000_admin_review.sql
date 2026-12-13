@@ -64,3 +64,32 @@ end;
 $$;
 revoke all on function public.admin_help_requests() from public, anon;
 grant execute on function public.admin_help_requests() to authenticated;
+
+-- 4. 管理画面でイベントのコードを出す。出したコードは、そのミッションの詳細で入れると達成になる（submit_code がそのまま照合する）
+--    p_hours は有効な時間（1〜720時間）。同じコードがほかのミッションに使われていたら断る
+create function public.admin_issue_code(p_mission_id text, p_code text, p_hours integer default 24) returns timestamptz
+language plpgsql security definer set search_path = '' as $$
+declare v_code text := upper(btrim(coalesce(p_code, ''))); v_until timestamptz;
+begin
+  if not public.is_admin() then raise exception 'forbidden'; end if;
+  if v_code !~ '^[A-Z0-9-]{4,40}$' then raise exception 'invalid_code'; end if;
+  if not exists (select 1 from public.missions m where m.id = p_mission_id) then raise exception 'mission_not_found'; end if;
+  if exists (select 1 from private.codes c where c.code = v_code and c.mission_id <> p_mission_id) then raise exception 'code_in_use'; end if;
+  v_until := now() + make_interval(hours => least(greatest(coalesce(p_hours, 24), 1), 720));
+  insert into private.codes(code, mission_id, valid_until) values (v_code, p_mission_id, v_until)
+  on conflict (code) do update set valid_until = excluded.valid_until;
+  return v_until;
+end;
+$$;
+
+-- 今使えるコードの一覧（ミッションごと）
+create function public.admin_event_codes()
+returns table (mission_id text, code text, valid_until timestamptz)
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not public.is_admin() then raise exception 'forbidden'; end if;
+  return query select c.mission_id, c.code, c.valid_until from private.codes c where c.valid_until > now() order by c.valid_until desc;
+end;
+$$;
+revoke all on function public.admin_issue_code(text, text, integer), public.admin_event_codes() from public, anon;
+grant execute on function public.admin_issue_code(text, text, integer), public.admin_event_codes() to authenticated;

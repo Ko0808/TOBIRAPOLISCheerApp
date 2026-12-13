@@ -171,6 +171,11 @@ export function createActions(get: Get, set: Set, isWide: () => boolean, backend
     const st = get();
     if (st.connected) { void submitCode(id); return; }
     const m = byId(id);
+    // デモでも、管理画面でコードを出したミッションは、そのコードでだけ達成になる
+    if (m.kind === 'code' && m.eventCode && st.code.normalize('NFKC').trim().toUpperCase() !== m.eventCode) {
+      set({ codeError: 'コードが違います。管理画面で出したコードを入れてください。' });
+      return;
+    }
     if (m.kind === 'xcount') {
       const n = Math.min(m.step || 1, m.limit - (st.count[id] || 0));
       set(gain(m, n, m.short + '（' + n + '件）'));
@@ -249,6 +254,11 @@ export function createActions(get: Get, set: Set, isWide: () => boolean, backend
       if (mockEvents.events.length <= 1) { set({ toast: '最後の1件は消せません（ホームの「次のイベント」に使うため）' }); return; }
       const [e] = mockEvents.events.splice(idx, 1);
       if (e) set({ rev: get().rev + 1, toast: 'イベント「' + e.title + '」を消しました（デモ、保存はしません）' });
+    },
+    /** デモ：ミッションにイベントのコードを付ける（この画面の中だけ。保存はしない） */
+    setMissionCode: (id: string, code: string) => {
+      const m = mockMissions.find((x) => x.id === id);
+      if (m) { m.eventCode = code; set({ rev: get().rev + 1, toast: '「' + m.title + '」のコードを ' + code + ' にしました（デモ、保存はしません）' }); }
     },
     openMember: (id: string | null) => set({ memberId: id }),
     /** 別のタブ（お礼の承認など）から、参加者のまとめを開く */
