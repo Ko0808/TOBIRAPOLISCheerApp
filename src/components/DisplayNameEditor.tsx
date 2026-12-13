@@ -37,10 +37,15 @@ export function DisplayNameEditor() {
     } finally { setBusy(false); }
   }
 
-  if (!editing) return <button type="button" className="btn btn-outline" style={{ padding: '0 14px' }} onClick={() => { setDraft(st.name); setError(''); setEditing(true); }}>表示名を変更</button>;
+  if (!editing) return <div className="mypage-name">
+    <span className="t-bold" style={{ fontSize: 'var(--fs-xl)', letterSpacing: '0.04em' }}>{st.name}</span>
+    <button type="button" className="btn btn-icon" aria-label="表示名を変更" title="表示名を変更" onClick={() => { setDraft(st.name); setError(''); setEditing(true); }}>
+      <img src={`${import.meta.env.BASE_URL}icons/edit_24dp_1F1F1F_FILL0_wght400_GRAD0_opsz24.svg`} alt="" width="20" height="20" />
+    </button>
+  </div>;
   return <form className="stack g8" onSubmit={(e) => void save(e)}>
     <label htmlFor="mypage-display-name" className="label">表示名</label>
-    <input id="mypage-display-name" className="input" value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={40} required disabled={busy} autoComplete="nickname" />
+    <input id="mypage-display-name" className="input" value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={40} required disabled={busy} autoComplete="nickname" autoFocus />
     <span className="t-xs t-sub">1〜40文字で入力してください。</span>
     {error && <p role="alert" className="note-warn">{error}</p>}
     <div className="row g8">

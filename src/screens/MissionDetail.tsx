@@ -4,17 +4,13 @@ import { POINT_NAME } from '../logic/constants';
 import type { MissionView } from '../types';
 import { Bar } from '../components/parts';
 import { MissionReport } from './MissionReport';
-import { EVENT_CODE_MISSION_ID } from '../logic/missions';
-import { Timeline } from '../components/Timeline';
 import { useAchievementCounts } from '../hooks/useAchievementCounts';
-import { supabase } from '../supabase/client';
 import { HelpRequest } from '../components/HelpRequest';
 
 export function MissionDetail({ m }: { m: MissionView }) {
   const { act, st, wide } = useApp();
-  const available = !st.connected || m.id === EVENT_CODE_MISSION_ID;
   const real = useAchievementCounts(st.history.length);   // 本番はこのミッションの本物の達成の数
-  const help = !!supabase && m.id === 'm_help';
+  const help = m.flow === 'help';
   return (
     <section aria-label="ミッションの詳細" className="detail">
       <div className="row g8">
@@ -37,22 +33,21 @@ export function MissionDetail({ m }: { m: MissionView }) {
         <dt>回数</dt><dd>{help ? '依頼ごとに申請' : m.limitText}</dd>
         <dt>みんなの達成</dt><dd>{real ? (real.byMission[m.id] || 0).toLocaleString('ja-JP') + '回' : m.nText}</dd>
       </dl>
-      {m.needLogin && available && <div className="dashed">ゲストでも見られます。チャレンジするとログイン画面に進みます。</div>}
-      {!available && !help && <div className="dashed">このミッションは準備中です。</div>}
+      {m.needLogin && m.showChallenge && <div className="dashed">ゲストでも見られます。チャレンジするとログイン画面に進みます。</div>}
+      {m.flow === 'unavailable' && <div className="dashed">このミッションは準備中です。</div>}
       {help && <HelpRequest />}
-      {m.needX && available && (
+      {m.needX && (
         <div className="stack g8" style={{ border: '1.5px solid var(--c-accent)', borderRadius: 12, padding: '10px 14px' }}>
           <span className="t-md">Xのミッションは、Xの連携が必要です。</span>
           <button type="button" className="btn btn-x" onClick={() => act.go('account')}>アカウント管理でXを連携する</button>
         </div>
       )}
-      {m.locked && available && <div className="dashed">はじめの一歩をすべて達成すると挑戦できます</div>}
+      {m.locked && <div className="dashed">はじめの一歩をすべて達成すると挑戦できます</div>}
       {m.showChallenge && (
         <button type="button" className="btn btn-lg btn-primary" style={{ letterSpacing: '0.06em' }} onClick={() => act.challenge(m.id)}>{m.challengeLabel}</button>
       )}
       <MissionReport m={m} />
       {m.isFull && <div className="note-ok">✓ {m.fullText}</div>}
-      <Timeline missionId={m.id} title="このミッションのみんなの達成" catCount={real ? real.byMission[m.id] || 0 : m.n + (st.count[m.id] || 0)} catLabel="このミッションの達成の数" limit={5} />
     </section>
   );
 }

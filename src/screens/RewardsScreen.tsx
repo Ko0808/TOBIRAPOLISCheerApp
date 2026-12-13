@@ -2,16 +2,24 @@
 import { useApp } from '../state/AppContext';
 import { POINT_NAME } from '../logic/constants';
 import { titleList } from '../logic/ranking';
-import { mockMissions } from '../data';
 import { Bar } from '../components/parts';
 import { Icon } from '../components/Icon';
 
 export function RewardsScreen() {
-  const { st, reward } = useApp();
-  const titles = titleList(mockMissions, st);
+  const { st, act, reward } = useApp();
+  if (st.logged && st.pointsStatus === 'loading') return <p role="status">報酬と称号を読み込み中…</p>;
+  if (st.logged && st.pointsStatus === 'error') {
+    return (
+      <div className="stack g8 w-760">
+        <p role="alert" className="note-warn">報酬と称号を読み込めませんでした。</p>
+        <button type="button" className="btn btn-outline self-start" onClick={act.refreshPoints}>再読み込み</button>
+      </div>
+    );
+  }
+  const titles = titleList(st);
   return (
     <div className="stack g20 w-760">
-      <div className="note-warn">中身と数字は仮の値です。称号の名前は案です。</div>
+      <div className="note-warn">{st.connected ? '報酬の内容や称号の名前、獲得条件は案です。' : '中身と数字は仮の値です。称号の名前は案です。'}</div>
       <section className="stack g10">
         <h2 className="h-section">節目の報酬</h2>
         <div className="t-md t-sub">累計の{POINT_NAME}が節目に届くと、権利が開きます。ポイントは減りません。</div>

@@ -5,7 +5,7 @@ import { mockEvents, mockMissions } from '../data';
 import type { MockEvent } from '../data';
 import { POINT_NAME } from '../logic/constants';
 import { fmt, nowLabel } from '../logic/format';
-import { decorate, EVENT_CODE_MISSION_ID, startProgress } from '../logic/missions';
+import { decorate, startProgress } from '../logic/missions';
 import { initialState, SIDE_MIN_KEY } from './initialState';
 import { PointsApiError, type createPointsApi, type PointAward } from '../firebase/points-api';
 import { supabase } from '../supabase/client';
@@ -85,12 +85,15 @@ export function createActions(get: Get, set: Set, isWide: () => boolean, backend
 
   async function submitCode(id: string) {
     const { accountId, logged, code, codePending } = get();
-    if (!backend || !accountId || !logged || codePending || (!supabase && id !== EVENT_CODE_MISSION_ID) || !code.trim()) return;
+    if (!backend || !accountId || !logged || codePending || !code.trim() || !view(id).needCode) return;
     set({ codePending: true, codeError: '' });
     try {
       const result = await backend.claimCode(accountId, id, code);
       const st = get();
       if (st.accountId !== accountId || !st.logged) return;
+      // 初回取得中や別端末での達成後は、この1件だけでは称号の判定に必要な履歴が揃わない。
+      const expectedBalance = st.pt + (st.count[id] ? 0 : result.points);
+      const needsRefresh = st.pointsStatus !== 'ready' || result.balance !== expectedBalance;
       pointsRequest += 1;
       if (result.awardedNow) kittenBus.launch(result.balance - st.pt);   // 子猫が箱に届いたところで数が増える
       set({
@@ -101,6 +104,7 @@ export function createActions(get: Get, set: Set, isWide: () => boolean, backend
         code: '',
         toast: result.awardedNow ? '+' + fmt(result.points) + POINT_NAME : 'このミッションのポイントは受け取り済みです',
       });
+      if (needsRefresh) void refreshPoints();
     } catch (error) {
       if (get().accountId !== accountId || !get().logged) return;
       const reason = error instanceof PointsApiError ? error.message : '';
@@ -149,10 +153,10 @@ export function createActions(get: Get, set: Set, isWide: () => boolean, backend
   function challenge(id: string) {
     const st = get();
     const m = view(id);
-    const supported = supabase ? ['j_ev', 'j_live', 'j_moku', 'v_q'].includes(id) : id === EVENT_CODE_MISSION_ID;
-    if (st.connected && !supported) { set({ toast: 'このミッションは準備中です' }); return; }
+    if (m.flow === 'unavailable') { set({ toast: 'このミッションは準備中です' }); return; }
+    if (m.flow === 'help') { openMission(id); return; }
     if (!st.logged) { set({ view: 'login', after: st.view === 'detail' ? 'missions' : st.view, pendingId: id, drawer: false }); return; }
-    if (st.connected) { set({ stage: markStarted(id) }); openMission(id); return; }
+    if (m.flow === 'code') { set({ stage: markStarted(id) }); openMission(id); return; }
     if (m.needX) { openMission(id); return; }
     if (m.kind === 'tutorial') { set({ tut: 0 }); return; }
     if (m.kind === 'survey') { set({ survey: true }); return; }

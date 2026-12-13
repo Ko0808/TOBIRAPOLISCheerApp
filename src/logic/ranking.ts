@@ -1,6 +1,6 @@
-// ランキングと報酬の計算。仮のデータ（mock_ranking.json / mock_rewards.json）を使う。
+// ランキングと報酬の計算。称号の条件は mock_rewards.json で定義する。
 import type { AppState, Mission } from '../types';
-import { mockRanking, mockRewards, mockUser } from '../data';
+import { missionCatalog, mockMissions, mockRanking, mockRewards, mockUser } from '../data';
 import { fmt } from './format';
 
 export interface RankRow { name: string; style: string; v: number; n: number; me: boolean }
@@ -54,13 +54,20 @@ export function rewardLines(pt: number) {
 export interface TitleView { id: string; name: string; how: string; got: boolean; progText: string; w: string }
 
 /** 称号。達成の数（ジャンル別）とお礼の数と累計から計算する。取れていない物も並べる（灰色で出す） */
-export function titleList(all: Mission[], st: AppState): { list: TitleView[]; current: TitleView | null } {
-  const base = mockUser.achieved as Record<string, number>;
-  const catCount: Record<string, number> = { ...base };
+export function titleList(st: AppState): { list: TitleView[]; current: TitleView | null } {
+  const catCount: Record<string, number> = st.connected ? {} : { ...mockUser.achieved };
+  let thanks = st.connected ? 0 : mockUser.thanks;
   if (st.logged) {
-    all.forEach((m) => { catCount[m.cat] = (catCount[m.cat] || 0) + (st.count[m.id] || 0); });
+    const missions = st.connected ? missionCatalog : mockMissions;
+    const categories = new Map(missions.map((m) => [m.id, m.cat]));
+    for (const [id, count] of Object.entries(st.count)) {
+      // admin_approve_help は承認ごとに本人の履歴に help_<申請ID> を1件作る。
+      const isThanks = st.connected && id.startsWith('help_');
+      if (isThanks) thanks += count;
+      const category = categories.get(isThanks ? 'm_help' : id);
+      if (category) catCount[category] = (catCount[category] || 0) + count;
+    }
   }
-  const thanks = mockUser.thanks; // 自分宛てに届いたお礼（仮）。管理画面での承認はほかの人宛てなので数えない
   const list = mockRewards.titles.map((t) => {
     const have = !st.logged ? 0 : t.type === 'pt' ? st.pt : t.type === 'thanks' ? thanks : catCount[t.cat || ''] || 0;
     const got = have >= t.need;
