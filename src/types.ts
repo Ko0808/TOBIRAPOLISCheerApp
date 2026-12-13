@@ -27,6 +27,8 @@ export interface Mission {
   rate?: number;
   pendingText?: string;
   approveLabel?: string;
+  /** 「コードを入れる」ミッションの合言葉（管理画面で足したときに作る） */
+  eventCode?: string;
 }
 
 /** 画面に出すために、状態から計算した値を足したミッション */
@@ -72,7 +74,7 @@ export type View =
 
 export type NavKey = 'home' | 'missions' | 'events' | 'ranking' | 'mypage' | 'admin';
 export type AdminTab = 'overview' | 'people' | 'missions' | 'events' | 'thanks' | 'codes';
-export type PeopleFilter = 'all' | 'google' | 'anon';
+export type PeopleFilter = 'all' | 'google' | 'anon' | 'repeat';
 /** 連携の種類。ログインに使うのは Google だけ（X はミッションの確認用の連携、Discord は提出後） */
 export type LoginVia = 'X' | 'Google' | 'Discord';
 export type Filter = 'all' | 'limit' | MissionCat;

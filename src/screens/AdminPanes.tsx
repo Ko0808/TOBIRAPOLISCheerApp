@@ -5,6 +5,7 @@ import { useApp } from '../state/AppContext';
 import { mockEvents, mockMissions } from '../data';
 import { CAT_LABELS, POINT_NAME, WEEKDAYS } from '../logic/constants';
 import { fmt } from '../logic/format';
+import { half, makeEventCode, normTime } from '../logic/admin-input';
 import type { Mission, MissionCat, MissionKind } from '../types';
 import type { AdminView } from '../hooks/useAdminData';
 import { BackButton } from '../components/parts';
@@ -42,11 +43,11 @@ const KIND_LABEL: Record<MissionKind, string> = {
   code: 'コード', text: '文を送る', approve: '運営が承認', buy: '購入',
 };
 const CATS = (Object.keys(CAT_LABELS) as MissionCat[]).filter((c) => c !== 'daily');
-type MissionSort = 'default' | 'title' | 'category' | 'points-desc' | 'points-asc';
-const MISSION_SORT_OPTIONS: { value: MissionSort; label: string }[] = [
-  { value: 'default', label: '元の順番' }, { value: 'title', label: '名前順' },
-  { value: 'category', label: 'ジャンル順' }, { value: 'points-desc', label: 'ポイントが多い順' },
-  { value: 'points-asc', label: 'ポイントが少ない順' },
+type MissionSort = 'added' | 'category' | 'points';
+const MISSION_SORT_OPTIONS: { value: MissionSort; label: string; asc: string; desc: string }[] = [
+  { value: 'added', label: '追加順', asc: '古い順', desc: '新しい順' },
+  { value: 'category', label: 'ジャンル順', asc: '昇順', desc: '降順' },
+  { value: 'points', label: 'ポイント順', asc: '少ない順', desc: '多い順' },
 ];
 
 function MissionActions({ title, onRemove }: { title: string; onRemove: () => void }) {
@@ -74,11 +75,13 @@ export function MissionsAdmin() {
   const [cat, setCat] = useState<MissionCat>('join');
   const [kind, setKind] = useState<MissionKind>('code');
   const [pt, setPt] = useState('100');
+  const [code, setCode] = useState(() => makeEventCode());
   const [desc, setDesc] = useState('');
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [expanded, setExpanded] = useState(false);
-  const [sort, setSort] = useState<MissionSort>('default');
+  const [sort, setSort] = useState<MissionSort>('added');
+  const [desc2, setDesc2] = useState(true);   // 降順（追加順なら新しい順）
   const sortMenu = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     const close = (event: PointerEvent) => {
@@ -92,14 +95,15 @@ export function MissionsAdmin() {
   const term = query.trim().normalize('NFKC').toLocaleLowerCase();
   const filtered = list.filter((m) => [m.title, m.desc, CAT_LABELS[m.cat], KIND_LABEL[m.kind]]
     .some((value) => value.normalize('NFKC').toLocaleLowerCase().includes(term)));
+  const addedAt = new Map(list.map((m, i) => [m.id, i]));   // 一覧の並び＝足した順
   const sorted = [...filtered].sort((a, b) => {
-    if (sort === 'title') return a.title.localeCompare(b.title, 'ja');
-    if (sort === 'category') return CAT_LABELS[a.cat].localeCompare(CAT_LABELS[b.cat], 'ja');
-    if (sort === 'points-desc') return b.pt - a.pt;
-    if (sort === 'points-asc') return a.pt - b.pt;
-    return 0;
+    const k = sort === 'category' ? (CATS as MissionCat[]).indexOf(a.cat) - (CATS as MissionCat[]).indexOf(b.cat) || (addedAt.get(a.id)! - addedAt.get(b.id)!)
+      : sort === 'points' ? a.pt - b.pt || (addedAt.get(a.id)! - addedAt.get(b.id)!)
+        : addedAt.get(a.id)! - addedAt.get(b.id)!;
+    return desc2 ? -k : k;
   });
-  const ptNum = Math.round(Number(pt));
+  const sortOpt = MISSION_SORT_OPTIONS.find((o) => o.value === sort)!;
+  const ptNum = Math.round(Number(half(pt)));
   const ok = title.trim() !== '' && ptNum > 0;
   const add = () => {
     if (!ok) return;
@@ -107,9 +111,10 @@ export function MissionsAdmin() {
       id: 'a_' + Date.now().toString(36), cat, kind, title: title.trim(), pt: ptNum, limit: 1, site: '', url: '',
       how: KIND_HOW[kind] || '', n: 0, desc: desc.trim() || title.trim(), order: 0, isNew: true, added: 0,
       ...(kind === 'approve' ? { pendingText: '運営が確かめています', approveLabel: '手伝った' } : {}),
+      ...(kind === 'code' ? { eventCode: code } : {}),
     };
     act.addMission(m);
-    setTitle(''); setDesc(''); setOpen(false);
+    setTitle(''); setDesc(''); setOpen(false); setCode(makeEventCode());
   };
   return (
     <div className="stack g12" data-rev={st.rev}>
@@ -128,7 +133,17 @@ export function MissionsAdmin() {
               {KINDS.map((k) => <option key={k.key} value={k.key}>{k.label}</option>)}
             </select></label>
           <label className="stack g4"><span className="label">{POINT_NAME}</span>
-            <input className="input" type="number" min={1} step={1} inputMode="numeric" value={pt} onChange={(e) => setPt(e.target.value)} /></label>
+            <input className="input" type="text" inputMode="numeric" value={pt} onChange={(e) => setPt(e.target.value)} onBlur={() => setPt(half(pt).replace(/[^0-9]/g, ''))} aria-invalid={!(ptNum > 0)} /></label>
+          {kind === 'code' && (
+            <div className="stack g4 span-all admin-code">
+              <span className="label">イベントのコード（自動で作りました）</span>
+              <div className="row g8" style={{ flexWrap: 'wrap' }}>
+                <output className="admin-code-value" aria-live="polite">{code}</output>
+                <button type="button" className="btn btn-outline" style={{ padding: '0 14px' }} onClick={() => setCode(makeEventCode())}>作り直す</button>
+              </div>
+              <span className="t-xs t-sub">イベントの最後に読み上げるか画面に出します。参加者がミッションの詳細でこのコードを入れると達成になります。</span>
+            </div>
+          )}
           <label className="stack g4 span-all"><span className="label">説明（任意）</span>
             <input className="input" value={desc} placeholder="ミッションの詳細に出る文" onChange={(e) => setDesc(e.target.value)} /></label>
         </div>
@@ -140,7 +155,7 @@ export function MissionsAdmin() {
           <img className="admin-mission-search-icon" src={`${import.meta.env.BASE_URL}icons/search_24dp_1F1F1F_FILL0_wght400_GRAD0_opsz24.svg`} alt="" />
           <input className="input" type="search" aria-label="ミッションを検索" value={query} onChange={(e) => { setQuery(e.target.value); setConfirmId(null); setExpanded(false); }} />
         </label>
-        {!open && <button type="button" className="btn btn-primary admin-mission-add" aria-label="ミッションを足す" onClick={() => setOpen(true)}><span aria-hidden="true">＋</span><span className="admin-mission-add-label" aria-hidden="true">ミッションを足す</span></button>}
+        {!open && <button type="button" className="btn btn-primary admin-mission-add" onClick={() => setOpen(true)}>＋ ミッションを足す</button>}
       </div>
       <section className={'card stack pad admin-mission-list' + (filtered.length > 10 ? ' admin-mission-list-expandable' : '')}>
         <div className="admin-mission-heading">
@@ -151,6 +166,9 @@ export function MissionsAdmin() {
               {MISSION_SORT_OPTIONS.map((option) => <button key={option.value} type="button" aria-pressed={sort === option.value} onClick={() => { setSort(option.value); setConfirmId(null); if (sortMenu.current) { sortMenu.current.open = false; sortMenu.current.querySelector('summary')?.focus(); } }}>{option.label}</button>)}
             </div>
           </details>
+          <button type="button" className="btn btn-outline admin-sort-dir" aria-label={'並び：' + sortOpt.label + '・' + (desc2 ? sortOpt.desc : sortOpt.asc) + '。押すと逆にする'} onClick={() => { setDesc2(!desc2); setConfirmId(null); }}>
+            {sortOpt.label}・{desc2 ? sortOpt.desc : sortOpt.asc} <span aria-hidden="true">{desc2 ? '↓' : '↑'}</span>
+          </button>
         </div>
         {term && <p className="t-sm t-sub" role="status">{filtered.length}件見つかりました</p>}
         {filtered.length === 0 && <p className="t-sm t-sub" style={{ padding: '12px 0' }}>{term ? '該当するミッションはありません。検索する言葉を変えてください。' : 'ミッションはまだありません。'}</p>}
@@ -158,7 +176,7 @@ export function MissionsAdmin() {
           <div key={m.id} className="row g10 admin-mission-row" style={{ minHeight: 'var(--tap-lg)', flexWrap: 'wrap' }}>
             <span className="grow stack g2" style={{ minWidth: 200 }}>
               <span className="t-md t-bold">{m.title}</span>
-              <span className="t-xs t-sub">{CAT_LABELS[m.cat]}　+{fmt(m.pt)}　{KIND_LABEL[m.kind]}</span>
+              <span className="t-xs t-sub">{CAT_LABELS[m.cat]}　+{fmt(m.pt)}　{m.eventCode ? <>コード <b style={{ color: 'var(--c-text)' }}>{m.eventCode}</b></> : KIND_LABEL[m.kind]}</span>
             </span>
             {confirmId === m.id ? (
               <span className="row g6">
@@ -193,10 +211,11 @@ export function EventsAdmin() {
   const joinMissions = mockMissions.filter((m) => m.cat === 'join');
   const wd = (dd: number) => WEEKDAYS[(dd - 1 + E.firstWeekday) % 7];
   const cells = [...Array.from({ length: E.firstWeekday }, () => 0), ...Array.from({ length: E.daysInMonth }, (_, i) => i + 1)];
-  const ok = sel !== null && title.trim() !== '' && start !== '';
+  const startT = normTime(start), endT = end.trim() ? normTime(end) : '';
+  const ok = sel !== null && title.trim() !== '' && startT !== null && endT !== null;
   const add = () => {
-    if (!ok || sel === null) return;
-    act.addEvent({ d: sel, time: start + '〜' + (end ? end : ''), title: title.trim(), place: place.trim(), mid });
+    if (!ok || sel === null || !startT) return;
+    act.addEvent({ d: sel, time: startT + '〜' + (endT || ''), title: half(title).trim(), place: place.trim(), mid });
     setTitle('');
   };
   const dayEvents = sel === null ? [] : E.events.map((e, i) => ({ e, i })).filter(({ e }) => e.d === sel);
@@ -244,10 +263,11 @@ export function EventsAdmin() {
                 <span className="label">この日に予定を足す</span>
                 <input className="input" data-filled={!!title.trim()} value={title} placeholder="イベントの名前（例：もくもく会）" aria-label="イベントの名前" onChange={(e) => setTitle(e.target.value)} />
                 <div className="row g6 t-sm" style={{ flexWrap: 'wrap' }}>
-                  <input className="input ev-time" data-filled={!!start} type="time" value={start} aria-label="始まり" onChange={(e) => setStart(e.target.value)} />
+                  <input className="input ev-time" data-filled={!!start} type="text" inputMode="numeric" placeholder="22:00" value={start} aria-label="始まり（例 22:00）" aria-invalid={startT === null} onChange={(e) => setStart(e.target.value)} onBlur={() => { if (startT) setStart(startT); }} />
                   <span>〜</span>
-                  <input className="input ev-time" data-filled={!!end} type="time" value={end} aria-label="終わり（任意）" onChange={(e) => setEnd(e.target.value)} />
+                  <input className="input ev-time" data-filled={!!end} type="text" inputMode="numeric" placeholder="23:00（任意）" value={end} aria-label="終わり（任意、例 23:00）" aria-invalid={endT === null} onChange={(e) => setEnd(e.target.value)} onBlur={() => { if (endT) setEnd(endT); }} />
                 </div>
+                {(startT === null || endT === null) && <p className="t-xs ev-time-err" role="alert">時刻は「22:00」のように入れてください（「2200」「22時」「２２：００」も入ります）</p>}
                 <label className="ev-place">
                   <img src={`${import.meta.env.BASE_URL}icons/location_on_24dp_1F1F1F_FILL0_wght400_GRAD0_opsz24.svg`} alt="" />
                   <input className="input" data-filled={!!place.trim()} value={place} placeholder="場所（例：Cluster、DiscordのVC）" aria-label="場所" onChange={(e) => setPlace(e.target.value)} />
@@ -309,7 +329,7 @@ function MemberBody({ d, p }: { d: AdminView; p: AdminView['participants'][numbe
           </div>
           <div className="grid-3">
             <div className="card stat"><span className="t-sm t-sub">達成</span><span className="stat-num">{p.ach}</span></div>
-            <div className="card stat"><span className="t-sm t-sub">深さ</span><span className="stat-num" style={{ fontSize: 'var(--fs-xl)' }}>{p.depth}</span></div>
+            <div className="card stat"><span className="t-sm t-sub">来た日数</span><span className="stat-num">{p.days === null ? '—' : p.days}</span></div>
             <div className="card stat"><span className="t-sm t-sub">{POINT_NAME}</span><span className="stat-num">{ptTotal === null ? '—' : fmt(ptTotal)}</span></div>
           </div>
         </section>

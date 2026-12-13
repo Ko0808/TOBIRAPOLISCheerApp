@@ -1,7 +1,7 @@
 // 管理画面の「概要とデータ」。YouTube アナリティクスの詳細モードを手本に、期間と日／週を上の1列で選ぶ。
 // グラフの使い分け（調べた結果。技術仕様書にも書く）:
 //   折れ線 … 日ごとの増え減り（流れ）。アカウント登録した人と、していない人（仮ID）の2本を重ねて差を見る
-//   円     … 全体の中の割合。参加者の内訳（入口／年齢層）と、どこまで関わったか
+//   円     … 全体の中の割合。参加者の内訳（入口）と、どこまで関わったか（年齢層は集めないので出さない）
 //   流れの図（横棒のじょうご）… 入口や年齢層を選ぶと、見に来た人がどこまで進んだかが段ごとに出る
 import { useState } from 'react';
 import type { AdminView } from '../hooks/useAdminData';
@@ -24,8 +24,11 @@ const RANGES: { key: Range; label: string }[] = [{ key: 7, label: '過去7日' }
 const REF_COLOR: Record<string, string> = { A: 'var(--viz-1)', B: 'var(--viz-2)', C: 'var(--viz-3)', D: 'var(--viz-4)', '': 'var(--viz-5)' };
 const AGE_COLOR = ['var(--viz-1)', 'var(--viz-2)', 'var(--viz-3)', 'var(--viz-4)', 'var(--viz-5)', 'var(--viz-6)'];
 const DEPTH_COLOR = ['var(--viz-o1)', 'var(--viz-o2)', 'var(--viz-o3)', 'var(--viz-o4)'];
-const C_GOOGLE = 'var(--viz-1)';
-const C_ANON = 'var(--viz-2)';
+// 折れ線は入口の色（viz-1〜5）と重ならないよう、茶色（登録した人）と灰色（していない人）にする
+const C_GOOGLE = 'var(--viz-line-g)';
+const C_ANON = 'var(--viz-line-a)';
+/** 年齢層は集めないと決めた（12-13）。見本の年齢層も出さない */
+const SHOW_AGE = false;
 
 const md = (day: string) => Number(day.slice(5, 7)) + '/' + Number(day.slice(8, 10));
 const pct = (n: number, d: number) => (d > 0 ? Math.round((n / d) * 100) : 0) + '%';
@@ -94,7 +97,7 @@ export function Insights({ d }: { d: AdminView }) {
   const ageItems = AGE_BANDS.map((a, i) => ({ key: a, label: a, color: AGE_COLOR[i] }));
   const [fRefs, setFRefs] = useState<string[]>(refItems.map((i) => i.key));
   const [fAges, setFAges] = useState<string[]>(AGE_BANDS);
-  const hasAge = d.people.some((p) => p.age !== null);
+  const hasAge = SHOW_AGE && d.people.some((p) => p.age !== null);
 
   const all = d.daily;
   const span = range || all.length;
@@ -209,12 +212,12 @@ export function Insights({ d }: { d: AdminView }) {
         <section className="card stack g10 pad">
           <div className="spread" style={{ flexWrap: 'wrap', gap: 8 }}>
             <h2 className="h-card">参加者の内訳<span className="t-sm t-sub" style={{ fontWeight: 400 }}>　{periodName}に初めて来た{newTotal}人</span></h2>
-            <Pills<'ref' | 'age'> label="分け方" value={split} onPick={setSplit} items={[{ key: 'ref', label: '入口' }, { key: 'age', label: '年齢層' }]} />
+            {hasAge && <Pills<'ref' | 'age'> label="分け方" value={split} onPick={setSplit} items={[{ key: 'ref', label: '入口' }, { key: 'age', label: '年齢層' }]} />}
           </div>
-          {split === 'ref'
+          {split === 'ref' || !hasAge
             ? <PieChart parts={refParts} unit="人" />
             : <PieChart parts={hasAge ? ageParts : []} unit="人" empty="年齢層は収集していないため未設定です。" />}
-          <p className="t-xs t-sub">{split === 'ref' ? '入口は最初に開いたときの ?ref=（A〜D）です。' : hasAge ? '年齢層は見本です。' : '年齢層は収集していません。'}</p>
+          <p className="t-xs t-sub">{split === 'ref' || !hasAge ? '入口は最初に開いたときの ?ref=（A〜D）です。' : hasAge ? '年齢層は見本です。' : '年齢層は収集していません。'}</p>
         </section>
         <section className="card stack g10 pad">
           <h2 className="h-card">どこまで関わったか<span className="t-sm t-sub" style={{ fontWeight: 400 }}>　{periodName}に初めて来た{newTotal}人</span></h2>

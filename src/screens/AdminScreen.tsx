@@ -15,8 +15,9 @@ import { AdminHelp } from '../components/AdminHelp';
 
 const A = mockAdmin;
 
-const DEPTHS = ['開いただけ', '応援', '参加', '制作'];   // 関わりの深さ（浅い順）
-type PSort = 'ach' | 'last' | 'name' | 'depth';
+type PSort = 'ach' | 'days' | 'last' | 'name';
+/** 2日以上開いた人を「リピートしている人」とする */
+const isRepeat = (p: { days: number | null }) => (p.days ?? 0) >= 2;
 
 /** 「12/9」のような日付を、並べかえ用の数にする */
 const dayNum = (s: string) => { const m = /(\d+)\/(\d+)/.exec(s); return m ? Number(m[1]) * 100 + Number(m[2]) : 0; };
@@ -28,17 +29,18 @@ function People({ d }: { d: AdminView }) {
   const refLabel = (r: string) => d.entries.find((e) => e.ref === r)?.label || '入口なし';
   const q = st.pQuery.trim();
   const rows = all.filter((p) =>
-    (st.pFilter === 'all' || (st.pFilter === 'google' ? p.google : !p.google)) && (!q || (p.name + p.want + p.title).includes(q)),
+    (st.pFilter === 'all' || (st.pFilter === 'repeat' ? isRepeat(p) : st.pFilter === 'google' ? p.google : !p.google)) && (!q || (p.name + p.want + p.title).includes(q)),
   );
-  const depthOf = (p: { depth: string }) => Math.max(0, DEPTHS.indexOf(p.depth));
   const sorted = [...rows].sort((a, b) =>
     sort === 'ach' ? b.ach - a.ach : sort === 'last' ? dayNum(b.last) - dayNum(a.last)
-      : sort === 'depth' ? depthOf(b) - depthOf(a) || b.ach - a.ach : a.name.localeCompare(b.name, 'ja'));
+      : sort === 'days' ? (b.days ?? 0) - (a.days ?? 0) || b.ach - a.ach : a.name.localeCompare(b.name, 'ja'));
+  const hasDays = all.some((p) => p.days !== null);
   const maxAch = Math.max(1, ...all.map((p) => p.ach));
   const filters: { key: PeopleFilter; label: string; n: number }[] = [
     { key: 'all', label: 'すべて', n: all.length },
     { key: 'google', label: 'Googleでつないだ', n: all.filter((p) => p.google).length },
     { key: 'anon', label: '仮IDのまま', n: all.filter((p) => !p.google).length },
+    ...(hasDays ? [{ key: 'repeat' as const, label: 'リピートしている', n: all.filter(isRepeat).length }] : []),
   ];
   return (
     <div className="stack g12">
@@ -53,7 +55,7 @@ function People({ d }: { d: AdminView }) {
         <label className="row g6 t-sm t-sub push">並べかえ
           <select className="select select-pill" value={sort} onChange={(e) => setSort(e.target.value as PSort)}>
             <option value="ach">達成の多い順</option>
-            <option value="depth">関わりの深い順</option>
+            {hasDays && <option value="days">来た日数の多い順</option>}
             <option value="last">最近開いた順</option>
             <option value="name">名前順</option>
           </select>
@@ -66,28 +68,26 @@ function People({ d }: { d: AdminView }) {
       </div>
       <div className="card">
       <div className="person person-head" aria-hidden="true">
-        <span /><span>参加者</span><span>関わりたいこと</span><span>深さ</span><span>達成</span><span>最後に開いた</span><span />
+        <span /><span>参加者</span><span>関わりたいこと</span><span>来た日数</span><span>達成</span><span>最後に開いた</span><span />
       </div>
       <ul className="people-list" aria-label={'参加者 ' + sorted.length + '人'}>
         {sorted.map((p) => {
-          const dep = depthOf(p);
+          const rep = isRepeat(p);
           return (
             <li key={p.id}><button type="button" className={'person' + (p.google ? '' : ' anon')} onClick={() => act.openMember(p.id)}
-              aria-label={`${p.name}、${p.google ? 'Googleでつないだ人' : '仮IDの人'}、${p.ref ? refLabel(p.ref) + 'から' : '入口なし'}${!d.live && p.title ? '、称号 ' + p.title : ''}${!d.live && p.want ? '、関わりたいこと ' + p.want : ''}、深さ ${p.depth}、達成 ${p.ach}回、最後に開いた日 ${p.last}。まとめを開く`}>
+              aria-label={`${p.name}、${p.google ? 'Googleでつないだ人' : '仮IDの人'}、${p.ref ? refLabel(p.ref) + 'から' : '入口なし'}${!d.live && p.title ? '、称号 ' + p.title : ''}${!d.live && p.want ? '、関わりたいこと ' + p.want : ''}${p.days !== null ? '、来た日数 ' + p.days + '日' + (rep ? '（リピート）' : '') : ''}、達成 ${p.ach}回、最後に開いた日 ${p.last}。まとめを開く`}>
               <span className="person-av" aria-hidden="true">{p.google ? p.name.replace(/^メンバー/, '').charAt(0) : '?'}</span>
               <span className="person-main">
                 <span className="person-name">{p.name}</span>
                 <span className="person-sub">
                   <span className={'status ' + (p.google ? 'ok' : 'sub')}>{p.google ? 'Google' : '仮ID'}</span>
                   <span>{p.ref ? refLabel(p.ref) + 'から' : '入口なし'}</span>
+                  {rep && <span className="status repeat">リピート</span>}
                   {!d.live && p.title && <span>・{p.title}</span>}
                 </span>
               </span>
               <span className="person-want" title={p.want || undefined}>{!d.live && p.want ? p.want : <span className="t-sub">—</span>}</span>
-              <span className="person-depth" title={'関わりの深さ ' + p.depth}>
-                <span className="dots" aria-hidden="true">{DEPTHS.map((_, i) => <i key={i} className={i <= dep ? 'on' : ''} />)}</span>
-                <span className="t-xs t-sub">{p.depth}</span>
-              </span>
+              <span className="person-depth t-sm">{p.days === null ? <span className="t-sub">—</span> : <><b>{p.days}</b>日</>}</span>
               <span className="person-ach">
                 <b>{p.ach}</b>
                 <span className="mini-bar" aria-hidden="true"><span style={{ width: Math.round((p.ach / maxAch) * 100) + '%' }} /></span>
@@ -100,7 +100,7 @@ function People({ d }: { d: AdminView }) {
         {sorted.length === 0 && <li className="t-sub" style={{ textAlign: 'center', padding: 20 }}>当てはまる人はいません</li>}
       </ul>
       </div>
-      <p className="admin-note">押すとその人のまとめページが開きます。仮IDの人は名前が無いので、IDの頭4文字で出します。{d.live ? '称号と関わりたいことは、マイページの項目ができたら足します。' : '表示名と連絡先は、Googleでつないだ人だけが持ちます。'}</p>
+      <p className="admin-note">押すとその人のまとめページが開きます。「来た日数」は開いた日の数（同じ日に何度開いても1日）で、2日以上の人を「リピート」としています。仮IDの人は名前が無いので、IDの頭4文字で出します。{d.live ? '称号と関わりたいことは、マイページの項目ができたら足します。' : '表示名と連絡先は、Googleでつないだ人だけが持ちます。'}</p>
     </div>
   );
 }
@@ -111,7 +111,7 @@ function ThanksApprove() {
   const waiting = A.approvals.filter((a) => !st.approved[a.id]).length;
   return (
     <div className="stack g12">
-      <div className="t-md t-sub">手伝いを確かめて承認すると、本人にお礼の通知が届きます。通知の文は下で書きかえられます（全員に同じ文。1人ずつの文は書きません）。</div>
+      <div className="t-md t-sub">手伝った内容と成果物を確かめて承認すると、本人にお礼の通知が届きます。成果物のリンクは、申請した人が手伝いの申請で付けたものです（見本では Googleドライブの入口に飛びます）。通知の文は下で書きかえられます（全員に同じ文。1人ずつの文は書きません）。</div>
       <section className="card stack g8 pad">
         <label htmlFor="thanks-text" className="h-card">届く通知の文</label>
         <textarea id="thanks-text" className="textarea" rows={2} maxLength={120} value={st.thanksText} onChange={(e) => act.set({ thanksText: e.target.value })} />
@@ -120,24 +120,34 @@ function ThanksApprove() {
       </section>
       <section className="card stack pad">
         <h2 className="h-card" style={{ marginBottom: 4 }}>承認待ち {waiting}件</h2>
-        {A.approvals.map((a) => {
+        {A.approvals.map((a, i) => {
           const ok = !!st.approved[a.id];
+          const who = A.participants.find((p) => p.name === a.name);
           return (
-            <div key={a.id} className="row g10 line-item" style={{ minHeight: 'var(--tap-lg)', padding: '8px 0', flexWrap: 'wrap' }}>
-              <span className="grow stack g2" style={{ minWidth: 200 }}>
-                <span className="t-md"><span className="t-bold">{a.name}</span>　{a.text}</span>
-                <span className="t-xs t-sub">{a.mission}　{a.at}</span>
-              </span>
+            <article key={a.id} className="help-card stack g8" aria-label={a.name + 'さんの申請'}>
+              <div className="row g8" style={{ flexWrap: 'wrap', alignItems: 'baseline' }}>
+                <span className="t-bold" style={{ fontSize: 'var(--fs-lg)' }}>{a.name}</span>
+                <span className="t-xs t-sub">{a.at} に申請・{a.mission}</span>
+                {who && <span className="t-xs t-sub">達成 {who.ach}回・これまで承認された手伝い {(who.ach % 3) + 1}回</span>}
+                {who && <button type="button" className="btn-link t-sm push" onClick={() => act.openMemberFrom(who.id)}>この人のまとめを見る ›</button>}
+              </div>
+              <div className="help-desc">
+                <span className="label">手伝った内容</span>
+                <p className="t-md" style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{a.text}</p>
+              </div>
+              {i % 3 !== 2
+                ? <a className="btn btn-outline self-start help-link" href="https://drive.google.com/" target="_blank" rel="noopener noreferrer">成果物を開く（Googleドライブ）↗</a>
+                : <p className="t-xs t-sub" style={{ margin: 0 }}>成果物のリンクはありません。</p>}
               <button
                 type="button"
-                className="btn"
+                className="btn self-start"
                 disabled={ok}
                 style={{ padding: '0 14px', fontWeight: 700, background: ok ? 'var(--c-ok-bg)' : 'var(--c-accent)', color: ok ? 'var(--c-ok-text)' : 'var(--c-accent-text)' }}
                 onClick={() => act.approve(a.id)}
               >
                 {ok ? '承認済み・お礼を送った' : '承認してお礼を送る'}
               </button>
-            </div>
+            </article>
           );
         })}
       </section>
@@ -145,16 +155,11 @@ function ThanksApprove() {
   );
 }
 
+/** お知らせと今週の注目。イベントのコードは「ミッション」で足すときに自動で作る */
 function Codes() {
   const { st, act } = useApp();
   return (
     <div className="stack g12">
-      <section className="card row g12 pad" style={{ flexWrap: 'wrap' }}>
-        <h2 className="h-card">イベントのコード</h2>
-        <button type="button" className="btn btn-primary" style={{ padding: '0 16px' }} onClick={act.issueCode}>発行する</button>
-        <span className="t-bold" style={{ fontSize: 'var(--fs-3xl)', letterSpacing: '0.1em' }}>{st.issued}</span>
-        <span className="t-sm t-sub" style={{ flexBasis: '100%' }}>イベントの最後に読み上げるか画面に出します。参加者がミッションの詳細で入れると達成になります。</span>
-      </section>
       <section className="card stack g8 pad">
         <label htmlFor="admin-feat" className="h-card">今週の注目ミッション</label>
         <select id="admin-feat" className="select">
@@ -201,7 +206,7 @@ export function AdminScreen() {
           { key: 'missions', label: 'ミッション' },
           { key: 'events', label: 'イベント' },
           { key: 'thanks', label: !supabase && waiting > 0 ? 'お礼の承認（' + waiting + '）' : 'お礼の承認' },
-          { key: 'codes', label: 'コードとお知らせ' },
+          { key: 'codes', label: 'お知らせ' },
         ]}
       />
         {!d.live && <span className="demo-chip">{'デモ：数字と人はすべて仮です（' + A.summary.week + '）'}</span>}

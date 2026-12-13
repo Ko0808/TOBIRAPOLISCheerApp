@@ -1,9 +1,17 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../supabase/client';
+import { useApp } from '../state/AppContext';
+import { half } from '../logic/admin-input';
 
-interface Request { id: string; name: string; description: string; created_at: string }
+/** link・user_id・ach・helps_approved は 20261213070000_admin_review.sql を入れたあとに来る（入れる前は無い） */
+interface Request { id: string; name: string; description: string; created_at: string; link?: string | null; user_id?: string; ach?: number; helps_approved?: number }
+
+/** 押して開いてよいリンクか（https だけ） */
+const safeLink = (v?: string | null) => (v && /^https:\/\/\S+$/.test(v) ? v : null);
+const linkKind = (v: string) => (/drive\.google\.com|docs\.google\.com/.test(v) ? 'Googleドライブ' : new URL(v).hostname);
 
 export function AdminHelp() {
+  const { act } = useApp();
   const [requests, setRequests] = useState<Request[] | null>(null);
   const [error, setError] = useState('');
   const [points, setPoints] = useState<Record<string, string>>({});
@@ -21,7 +29,7 @@ export function AdminHelp() {
   useEffect(() => { void load(); }, []);
   async function approve(id: string) {
     if (!supabase || busy) return;
-    const amount = Number(points[id]);
+    const amount = Number(half(points[id] || ''));
     if (!Number.isInteger(amount) || amount < 1 || amount > 100000 || !thanks.trim()) return;
     setBusy(id); setError('');
     try {
@@ -42,12 +50,30 @@ export function AdminHelp() {
       {error && <p role="alert">{error}</p>}
       {!requests && !error && <p role="status">読み込んでいます…</p>}
       {requests?.length === 0 && <p>承認待ちの申請はありません。</p>}
-      {requests?.map((r) => <div key={r.id} className="stack g8 line-item" style={{ padding: '10px 0' }}>
-        <span className="t-bold">{r.name}</span><span>{r.description}</span>
-        <span className="t-xs t-sub">{new Date(r.created_at).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' })}</span>
-        <label className="row g8">付与ポイント <input className="input" type="number" min={1} max={100000} step={1} value={points[r.id] || ''} onChange={(e) => setPoints({ ...points, [r.id]: e.target.value })} /></label>
-        <button type="button" className="btn btn-primary self-start" disabled={!!busy || !Number.isInteger(Number(points[r.id])) || Number(points[r.id]) < 1 || Number(points[r.id]) > 100000 || !thanks.trim()} onClick={() => void approve(r.id)}>{busy === r.id ? '承認中…' : '承認してお礼を送る'}</button>
-      </div>)}
+      {requests?.map((r) => {
+        const link = safeLink(r.link);
+        const amount = Number(half(points[r.id] || ''));
+        const okAmount = Number.isInteger(amount) && amount >= 1 && amount <= 100000;
+        return <article key={r.id} className="help-card stack g8" aria-label={r.name + 'さんの申請'}>
+          <div className="row g8" style={{ flexWrap: 'wrap', alignItems: 'baseline' }}>
+            <span className="t-bold" style={{ fontSize: 'var(--fs-lg)' }}>{r.name}</span>
+            <span className="t-xs t-sub">{new Date(r.created_at).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} に申請</span>
+            {r.ach !== undefined && <span className="t-xs t-sub">達成 {r.ach}回・これまで承認された手伝い {r.helps_approved ?? 0}回</span>}
+            {r.user_id && <button type="button" className="btn-link t-sm push" onClick={() => act.openMemberFrom(r.user_id!)}>この人のまとめを見る ›</button>}
+          </div>
+          <div className="help-desc">
+            <span className="label">手伝った内容</span>
+            <p className="t-md" style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{r.description}</p>
+          </div>
+          {link
+            ? <a className="btn btn-outline self-start help-link" href={link} target="_blank" rel="noopener noreferrer">成果物を開く（{linkKind(link)}）↗</a>
+            : <p className="t-xs t-sub" style={{ margin: 0 }}>成果物のリンクはありません。</p>}
+          <div className="row g8" style={{ flexWrap: 'wrap' }}>
+            <label className="row g8">付与ポイント <input className="input" style={{ width: 120 }} type="text" inputMode="numeric" value={points[r.id] || ''} aria-invalid={!!points[r.id] && !okAmount} onChange={(e) => setPoints({ ...points, [r.id]: e.target.value })} /></label>
+            <button type="button" className="btn btn-primary" disabled={!!busy || !okAmount || !thanks.trim()} onClick={() => void approve(r.id)}>{busy === r.id ? '承認中…' : '承認してお礼を送る'}</button>
+          </div>
+        </article>;
+      })}
     </section>
   </div>;
 }

@@ -6,7 +6,7 @@ export interface AdminStats {
   opened: number; anon: number; google: number; achievements: number; achievers: number;
   entries: { ref: string; opened: number; google: number }[];
 }
-export interface Participant { id: string; name: string; google: boolean; ref: string; ach: number; pt: number; last: string; first: string }
+export interface Participant { id: string; name: string; google: boolean; ref: string; ach: number; pt: number; last: string; first: string; days: number | null }
 
 /** 日ごとの数。day は日本時間の YYYY-MM-DD。byRef の '' は入口なし */
 export interface DailyRow {
@@ -60,7 +60,7 @@ export function createAdminApi(client: SupabaseClient) {
       if (error || !Array.isArray(data)) return null;
       return data.map((r: Record<string, unknown>) => ({
         id: String(r.id), name: String(r.name || ''), google: r.google === true, ref: String(r.ref || ''),
-        ach: num(r.ach), pt: num(r.pt),
+        ach: num(r.ach), pt: num(r.pt), days: r.visit_days == null ? null : num(r.visit_days),
         first: r.first_opened ? new Date(String(r.first_opened)).toLocaleDateString('sv-SE', { timeZone: 'Asia/Tokyo' }) : '',
         last: r.last_opened ? new Date(String(r.last_opened)).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric', timeZone: 'Asia/Tokyo' }) : '',
       }));
