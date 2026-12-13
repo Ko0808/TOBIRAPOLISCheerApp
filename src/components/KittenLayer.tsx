@@ -4,12 +4,10 @@
 // 動きを減らす設定のときは出さず、ポイントはすぐ増える。
 import { useEffect, useRef } from 'react';
 import { KIT_DEFS, kittenBus, makeKit, poseKit } from '../logic/kitten';
-import { isWideNow } from '../hooks/useIsWide';
 
 const W = 60, H = 50;            // 画面での猫の大きさ（px）
-const T_POP = 520, T_JUMP = 600; // 飛び出す・飛びこむ時間（ms）
-const SPEED = 0.36;              // 歩く速さ（px/ms）
-const T_HOP = 430, HOP_H = 34;   // PC で跳ねる1回の時間（ms）と高さ（px）
+const T_POP = 520, T_JUMP = 480; // 飛び出す・飛びこむ時間（ms）
+const SPEED = 0.2;               // 歩く速さ（px/ms）。動きが大きいと酔う人がいるので、ゆっくり歩かせる
 const ease = (t: number) => 1 - Math.pow(1 - t, 3);
 const easeIn = (t: number) => t * t;
 
@@ -64,7 +62,6 @@ export function KittenLayer() {
 
       const { el, svg } = makeKit(nth++, 'kit-runner');
       host.appendChild(el);
-      const hop = isWideNow();   // PC は広いので、ぴょんぴょん大きく跳ねながら進む
 
       // 進む向き（箱が左なら左を向く）
       const tcx = T.left + T.width / 2, tcy = T.top + T.height / 2;
@@ -73,11 +70,10 @@ export function KittenLayer() {
       const ground0 = Math.min(vh - H - 4, B.bottom - H + 6);           // ボタンの下の線に降りる
       const walkStart = x0 + dir * 46;
       const tx = tcx - W / 2, ty = tcy - H / 2;
-      const jumpFrom = tx - dir * (W + 36);                              // 箱の手前で踏み切る
+      const jumpFrom = tx - dir * (W * 0.6 + 12);                        // 箱のすぐ手前で小さく踏み切る
       const ground1 = Math.min(vh - H - 4, Math.max(T.top - H * 0.55, 4)); // 踏み切るときの高さ
       const dist = Math.hypot(jumpFrom - walkStart, ground1 - ground0);
-      let tWalk = Math.min(2000, Math.max(350, dist / SPEED));
-      if (hop) tWalk = Math.max(1, Math.round(tWalk / T_HOP)) * T_HOP;   // 跳ねの途中で踏み切らない
+      const tWalk = Math.min(3600, Math.max(600, dist / SPEED));
       const t0 = performance.now();
       let last = t0, phase = 0;
 
@@ -88,18 +84,10 @@ export function KittenLayer() {
         if (t < T_POP) {                                   // ボタンからひょこっと飛び出す
           const k = t / T_POP;
           x = x0 + (walkStart - x0) * ease(k);
-          y = y0 + (ground0 - y0) * k - Math.sin(Math.PI * k) * 60;
+          y = y0 + (ground0 - y0) * k - Math.sin(Math.PI * k) * 26;
           sc = 0.35 + 0.65 * ease(Math.min(1, k * 1.6)); op = Math.min(1, k * 4);
           pose = { phase: 0, swing: 0, jump: 1 - k, tilt: -20 * (1 - k) + 10 * Math.sin(Math.PI * k) };
-        } else if (t < T_POP + tWalk && hop) {             // PC: ぴょんぴょん跳ねて進む
-          const k = (t - T_POP) / tWalk;
-          const hk = ((t - T_POP) % T_HOP) / T_HOP;          // 1回の跳ねの中の位置
-          const air = Math.sin(Math.PI * hk);
-          x = walkStart + (jumpFrom - walkStart) * k;
-          y = ground0 + (ground1 - ground0) * k - air * HOP_H;
-          sc = 1 + 0.05 * air;
-          pose = { phase: 0, swing: 0, jump: Math.min(1, air * 1.3), tilt: -14 * Math.cos(Math.PI * hk) };
-        } else if (t < T_POP + tWalk) {                    // スマホ: トコトコ歩く
+        } else if (t < T_POP + tWalk) {                    // トコトコ歩く
           const k = (t - T_POP) / tWalk;
           x = walkStart + (jumpFrom - walkStart) * k;
           phase += dt * 0.022;
@@ -108,7 +96,7 @@ export function KittenLayer() {
         } else if (t < T_POP + tWalk + T_JUMP) {           // 箱の真ん中へぴょんと飛びこむ
           const k = (t - T_POP - tWalk) / T_JUMP;
           x = jumpFrom + (tx - jumpFrom) * ease(k);
-          y = ground1 + (ty - ground1) * easeIn(k) - Math.sin(Math.PI * Math.min(1, k * 1.15)) * 55;
+          y = ground1 + (ty - ground1) * easeIn(k) - Math.sin(Math.PI * Math.min(1, k * 1.15)) * 24;
           sc = 1 - 0.75 * easeIn(Math.max(0, (k - 0.45) / 0.55));
           op = 1 - Math.max(0, (k - 0.75) / 0.25);
           const up = Math.min(1, k * 3);
