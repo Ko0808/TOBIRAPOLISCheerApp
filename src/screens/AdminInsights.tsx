@@ -1,12 +1,6 @@
-// 管理画面の「概要とデータ」。YouTube アナリティクスの詳細モードを手本に、期間と日／週を上の1列で選ぶ。
-// グラフの使い分け（調べた結果。技術仕様書にも書く）:
-//   折れ線 … 日ごとの増え減り（流れ）。アカウント登録した人と、していない人（仮ID）の2本を重ねて差を見る
-//   円     … 全体の中の割合。参加者の内訳（入口／年齢層）と、どこまで関わったか
-//   流れの図（横棒のじょうご）… 入口や年齢層を選ぶと、見に来た人がどこまで進んだかが段ごとに出る
 import { useState } from 'react';
 import type { AdminView } from '../hooks/useAdminData';
 import type { DailyRow, PersonRow } from '../supabase/admin-api';
-import { AGE_BANDS } from '../logic/daily-sample';
 import { fmt } from '../logic/format';
 import { Funnel, LineChart, PieChart, SortTable, type Col, type Part, type Series, type Stage } from '../components/Charts';
 
@@ -19,10 +13,9 @@ const METRICS: { key: Metric; label: string; unit: string; note: string; g: keyo
   { key: 'newUsers', label: '新しく来た人', unit: '人', note: '初めて開いた人', g: 'google' },
   { key: 'achievements', label: '達成', unit: '件', note: '記録された達成の数', g: 'achievementsGoogle' },
 ];
-const RANGES: { key: Range; label: string }[] = [{ key: 7, label: '過去7日' }, { key: 28, label: '過去28日' }, { key: 90, label: '過去90日' }, { key: 0, label: 'これまで' }];
+const RANGES: { key: Range; label: string }[] = [{ key: 7, label: '過去7日' }, { key: 28, label: '過去28日' }, { key: 90, label: '過去90日' }, { key: 0, label: '過去180日' }];
 /** 色は中身ごとに固定（期間や絞りこみを変えても色が入れかわらない） */
 const REF_COLOR: Record<string, string> = { A: 'var(--viz-1)', B: 'var(--viz-2)', C: 'var(--viz-3)', D: 'var(--viz-4)', '': 'var(--viz-5)' };
-const AGE_COLOR = ['var(--viz-1)', 'var(--viz-2)', 'var(--viz-3)', 'var(--viz-4)', 'var(--viz-5)', 'var(--viz-6)'];
 const DEPTH_COLOR = ['var(--viz-o1)', 'var(--viz-o2)', 'var(--viz-o3)', 'var(--viz-o4)'];
 const C_GOOGLE = 'var(--viz-1)';
 const C_ANON = 'var(--viz-2)';
@@ -39,7 +32,7 @@ function byWeek(rows: DailyRow[]): DailyRow[][] {
 }
 
 function Delta({ now, before, off }: { now: number; before: number; off: boolean }) {
-  if (off) return <span className="t-sm t-sub">これまでの合計</span>;
+  if (off) return <span className="t-sm t-sub">表示期間の合計</span>;
   if (before === 0) return <span className="t-sm t-sub">前の期間 0</span>;
   const d = Math.round(((now - before) / before) * 100);
   const cls = d > 0 ? 'delta up' : d < 0 ? 'delta down' : 'delta';
@@ -88,13 +81,9 @@ export function Insights({ d }: { d: AdminView }) {
   const [range, setRange] = useState<Range>(28);
   const [grain, setGrain] = useState<Grain>('day');
   const [metric, setMetric] = useState<Metric>('visitors');
-  const [split, setSplit] = useState<'ref' | 'age'>('ref');
   const [showTable, setShowTable] = useState(false);
   const refItems = d.entries.map((e) => ({ key: e.ref, label: e.ref ? e.ref + ' ' + e.label : e.label, color: REF_COLOR[e.ref] || 'var(--viz-5)' }));
-  const ageItems = AGE_BANDS.map((a, i) => ({ key: a, label: a, color: AGE_COLOR[i] }));
   const [fRefs, setFRefs] = useState<string[]>(refItems.map((i) => i.key));
-  const [fAges, setFAges] = useState<string[]>(AGE_BANDS);
-  const hasAge = d.people.some((p) => p.age !== null);
 
   const all = d.daily;
   const span = range || all.length;
@@ -115,28 +104,24 @@ export function Insights({ d }: { d: AdminView }) {
 
   // この期間に初めて来た人
   const days = new Set(cur.map((r) => r.day));
-  const ppl: PersonRow[] = range ? d.people.filter((p) => days.has(p.first)) : d.people;
+  const ppl: PersonRow[] = d.people.filter((p) => days.has(p.first));
   const newTotal = ppl.length;
   const refParts: Part[] = refItems.map((it) => ({ key: it.key || 'none', label: it.label, color: it.color, v: ppl.filter((p) => p.ref === it.key).length }));
-  const ageParts: Part[] = ageItems.map((it) => ({ key: it.key, label: it.label, color: it.color, v: ppl.filter((p) => p.age === it.key).length }));
-  const depthLabels = d.live ? ['開いただけ', '達成まで'] : d.depth.map((x) => x.label);
-  const depthParts: Part[] = depthLabels.map((label, i) => ({ key: label, label, color: DEPTH_COLOR[d.live ? i * 2 : i], v: ppl.filter((p) => Math.min(p.depth, depthLabels.length - 1) === i).length }));
+  const depthLabels = d.depth.map((x) => x.label);
+  const depthParts: Part[] = depthLabels.map((label, i) => ({ key: label, label, color: DEPTH_COLOR[i * 2], v: ppl.filter((p) => Math.min(p.depth, depthLabels.length - 1) === i).length }));
 
-  // 流れの図：選んだ入口と年齢層の人が、どこまで進んだか
-  const fp = ppl.filter((p) => fRefs.includes(p.ref) && (!hasAge || fAges.includes(p.age || '')));
+  // 流れの図：選んだ入口の人が、どこまで進んだか
+  const fp = ppl.filter((p) => fRefs.includes(p.ref));
   const stages: Stage[] = [
     { label: '見に来た', n: fp.length },
     { label: 'アカウント登録', n: fp.filter((p) => p.google).length },
-    { label: d.live ? '達成まで' : '応援まで（達成あり）', n: fp.filter((p) => p.depth >= 1).length },
-    ...(d.live ? [] : [{ label: '参加まで', n: fp.filter((p) => p.depth >= 2).length }, { label: '制作・手伝いまで', n: fp.filter((p) => p.depth >= 3).length }]),
+    { label: '達成まで', n: fp.filter((p) => p.depth >= 1).length },
   ];
   const allRefs = fRefs.length === refItems.length;
-  const allAges = fAges.length === AGE_BANDS.length;
   const whereFrom = allRefs ? 'すべての入口から来た' : refItems.filter((i) => fRefs.includes(i.key)).map((i) => i.label.replace(/^[A-D] /, '')).join('と') + 'から来た';
-  const ageText = hasAge && !allAges ? fAges.join('・') + 'の' : '';
   const last = stages[stages.length - 1];
   const sentence = fp.length
-    ? whereFrom + ageText + '人 ' + fp.length + '人のうち、アカウント登録は ' + stages[1].n + '人（' + pct(stages[1].n, fp.length) + '）、' + stages[3 - (d.live ? 1 : 0)].label + 'は ' + stages[3 - (d.live ? 1 : 0)].n + '人（' + pct(stages[3 - (d.live ? 1 : 0)].n, fp.length) + '）' + (d.live ? '' : '、' + last.label + 'は ' + last.n + '人（' + pct(last.n, fp.length) + '）') + 'です。'
+    ? whereFrom + '人 ' + fp.length + '人のうち、アカウント登録は ' + stages[1].n + '人（' + pct(stages[1].n, fp.length) + '）、' + last.label + 'は ' + last.n + '人（' + pct(last.n, fp.length) + '）' + 'です。'
     : '選んだ条件の人は、この期間にはいません。';
 
   type DayRow = { key: string; label: string; vg: number; va: number; n: number; ng: number; ach: number };
@@ -152,12 +137,11 @@ export function Insights({ d }: { d: AdminView }) {
     { key: 'ng', label: 'うち登録', num: true, get: (r) => r.ng },
     { key: 'ach', label: '達成', num: true, get: (r) => r.ach },
   ];
-  const periodName = range ? '過去' + range + '日' : 'これまで';
+  const periodName = '過去' + span + '日';
   const newGoogle = ppl.filter((p) => p.google).length;
 
   return (
     <div className="stack g14">
-      {!d.live && <p className="admin-note">見本：グラフの数は形を見るための見本です。本番では集めた記録から出します</p>}
 
       <div className="viz-filters">
         <Pills<Range> label="期間" value={range} onPick={setRange} items={RANGES} />
@@ -195,12 +179,9 @@ export function Insights({ d }: { d: AdminView }) {
         <section className="card stack g10 pad">
           <div className="spread" style={{ flexWrap: 'wrap', gap: 8 }}>
             <h2 className="h-card">参加者の内訳<span className="t-sm t-sub" style={{ fontWeight: 400 }}>　{periodName}に初めて来た{newTotal}人</span></h2>
-            <Pills<'ref' | 'age'> label="分け方" value={split} onPick={setSplit} items={[{ key: 'ref', label: '入口' }, { key: 'age', label: '年齢層' }]} />
           </div>
-          {split === 'ref'
-            ? <PieChart parts={refParts} unit="人" />
-            : <PieChart parts={hasAge ? ageParts : []} unit="人" empty="年齢層は収集していないため未設定です。" />}
-          <p className="t-xs t-sub">{split === 'ref' ? '入口は最初に開いたときの ?ref=（A〜D）です。' : hasAge ? '年齢層は見本です。' : '年齢層は収集していません。'}</p>
+          <PieChart parts={refParts} unit="人" />
+          <p className="t-xs t-sub">入口は最初に開いたときのリンクで集計します。</p>
         </section>
         <section className="card stack g10 pad">
           <h2 className="h-card">どこまで関わったか<span className="t-sm t-sub" style={{ fontWeight: 400 }}>　{periodName}に初めて来た{newTotal}人</span></h2>
@@ -210,10 +191,9 @@ export function Insights({ d }: { d: AdminView }) {
       </div>
 
       <section className="card stack g12 pad">
-        <h2 className="h-card">どこまで進んだか<span className="t-sm t-sub" style={{ fontWeight: 400 }}>　入口{hasAge ? 'と年齢層' : ''}を選ぶと変わります</span></h2>
+        <h2 className="h-card">どこまで進んだか<span className="t-sm t-sub" style={{ fontWeight: 400 }}>　入口を選ぶと変わります</span></h2>
         <div className="stack g8">
           <Checks label="入口" items={refItems} on={fRefs} setOn={setFRefs} />
-          {hasAge && <Checks label="年齢層" items={ageItems} on={fAges} setOn={setFAges} />}
         </div>
         <p className="t-md funnel-sum">{sentence}</p>
         <Funnel stages={stages} unit="人" />

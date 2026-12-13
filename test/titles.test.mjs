@@ -25,10 +25,23 @@ const { createSupabasePointsApi } = await vite.ssrLoadModule('/src/supabase/poin
 const { titleList, rewardLines } = await vite.ssrLoadModule('/src/logic/ranking.ts');
 const { MypageScreen } = await vite.ssrLoadModule('/src/screens/MypageScreen.tsx');
 const { RewardsScreen } = await vite.ssrLoadModule('/src/screens/RewardsScreen.tsx');
+const catalog = [
+  ...['j_ev', 'j_live', 'j_moku'].map((id) => ({ id, cat: 'join' })),
+  { id: 'v_q', cat: 'voice' },
+  { id: 'm_help', cat: 'make' },
+].map((mission) => ({ ...mission, title: mission.id, kind: mission.id === 'm_help' ? 'approve' : 'code', archived: false, pt: 100, n: 0, publishedAt: null }));
+const rules = [
+  ['t_voice', 'よく通る声', 'category', 'voice', 10],
+  ['t_face', 'いつもの顔', 'category', 'join', 3],
+  ['t_make', 'まちのつくり手', 'category', 'make', 1],
+  ['t_thanks', 'たよりにされる人', 'thanks', null, 3],
+  ['t_regular', 'TOBIRAPOLISの常連', 'points', null, 5000],
+  ['t_guard', '扉の守り手', 'points', null, 20000],
+].map(([id, name, metric, category, threshold]) => ({ id, name, metric, category, threshold, description: name }));
 
 // Supabase の通信だけを置き換え、本人の履歴の取得から画面表示まで確認する。
 function setup(rows) {
-  const st = { ...initialState(true), logged: true, accountId: 'me' };
+  const st = { ...initialState(), catalog, catalogStatus: 'ready', logged: true, accountId: 'me' };
   const backend = createSupabasePointsApi({
     from(table) {
       assert.equal(table, 'achievements');
@@ -52,15 +65,15 @@ function setup(rows) {
     },
   });
   const act = createActions(() => st, (patch) => Object.assign(st, patch), () => true, backend);
-  const title = (id) => titleList(st).list.find((item) => item.id === id);
+  const title = (id) => titleList(st, st.catalog, rules).list.find((item) => item.id === id);
   function render(screen) {
-    Object.assign(app, { st, act, reward: rewardLines(st.pt), wide: true });
+    Object.assign(app, { st, act, reward: rewardLines(st.pt, rules), titles: titleList(st, st.catalog, rules), titlesStatus: 'ready', wide: true });
     return renderToStaticMarkup(createElement(screen));
   }
   return { st, act, title, render };
 }
 
-test('読み込み中・取得失敗・達成なしを区別し、仮の実績を足さない', async () => {
+test('読み込み中・取得失敗・達成なしを区別する', async () => {
   const { st, act, title, render } = setup([]);
   assert.match(render(MypageScreen), /称号　読み込み中/);
   assert.doesNotMatch(render(RewardsScreen), /0 \/ 3/);
@@ -69,7 +82,7 @@ test('読み込み中・取得失敗・達成なしを区別し、仮の実績�
   assert.doesNotMatch(render(MypageScreen), /未取得/);
   await act.refreshPoints();
   assert.match(render(MypageScreen), /称号　未取得/);
-  assert.equal(titleList(st).current, null);
+  assert.equal(titleList(st, st.catalog, rules).current, null);
   assert.equal(title('t_voice').progText, '0 / 10');
   assert.equal(title('t_thanks').progText, '0 / 3');
 });
@@ -111,10 +124,5 @@ test('承認済みの手伝いを1件ずつ数え、通知と二重に加算し�
   assert.equal(title('t_regular').got, true);
   assert.equal(title('t_guard').got, false);
   act.syncAccount(null);
-  assert.equal(titleList(st).current, null);
-});
-
-test('デモでのみ初期の称号を維持する', () => {
-  const demo = { ...initialState(false), logged: true };
-  assert.equal(titleList(demo).current.id, 't_face');
+  assert.equal(titleList(st, st.catalog, rules).current, null);
 });

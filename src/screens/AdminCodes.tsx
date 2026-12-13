@@ -1,0 +1,86 @@
+import { useState } from 'react';
+import { useApp } from '../state/AppContext';
+import { changeContent, readFeatured } from '../supabase/content';
+import { useLiveData } from '../hooks/useLiveData';
+import { DataStatus } from '../components/DataStatus';
+
+export function Codes() {
+  const { st, act } = useApp();
+  const featured = useLiveData(readFeatured);
+  const [choice, setChoice] = useState<string | null>(null);
+  const [mission, setMission] = useState('');
+  const [expiry, setExpiry] = useState('');
+  const [issued, setIssued] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const missions = st.catalog.filter((item) => !item.archived);
+
+  async function saveFeatured() {
+    setBusy(true);
+    setError('');
+    try {
+      await changeContent('admin_feature_mission', { p_id: choice || null });
+      setChoice(null);
+      featured.reload();
+      act.toast('注目ミッションを更新しました');
+    } catch {
+      setError('注目ミッションを保存できませんでした。');
+    } finally { setBusy(false); }
+  }
+
+  async function issue() {
+    setBusy(true);
+    setIssued('');
+    setError('');
+    try {
+      const value = new Date(expiry + '+09:00');
+      if (!Number.isFinite(value.getTime()) || value.getTime() <= Date.now()) {
+        setError('有効期限は現在より後の日時を選んでください。');
+        return;
+      }
+      setIssued(await changeContent<string>('admin_issue_code', { p_mission_id: mission, p_valid_until: value.toISOString() }));
+    } catch {
+      setError('コードを発行できませんでした。');
+    } finally { setBusy(false); }
+  }
+
+  return <div className="stack g12">
+    <DataStatus status={st.catalogStatus} label="ミッション" retry={act.refreshCatalog} />
+    {error && <p role="alert" className="note-warn">{error}</p>}
+    <section className="card stack g8 pad">
+      <h2 className="h-card">ミッションのコード</h2>
+      <label className="stack g4">対象のミッション
+        <select className="select" value={mission} disabled={busy} onChange={(event) => { setMission(event.target.value); setIssued(''); }}>
+          <option value="">選択してください</option>
+          {missions.filter((item) => item.kind === 'code').map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
+        </select>
+      </label>
+      <label className="stack g4">有効期限（日本時間）
+        <input className="input" type="datetime-local" value={expiry} disabled={busy} onChange={(event) => { setExpiry(event.target.value); setIssued(''); }} />
+      </label>
+      <button type="button" className="btn btn-primary self-start" disabled={busy || !mission || !expiry} onClick={() => void issue()}>発行する</button>
+      {issued && <output className="t-bold" aria-live="polite">{issued}</output>}
+    </section>
+    <section className="card stack g8 pad">
+      <label htmlFor="admin-feat" className="h-card">注目ミッション</label>
+      <DataStatus status={featured.status} label="注目ミッション" retry={featured.reload} />
+      <select id="admin-feat" className="select" value={choice ?? featured.data ?? ''} disabled={busy || featured.status !== 'ready'}
+        onChange={(event) => setChoice(event.target.value)}>
+        <option value="">指定なし</option>
+        {missions.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
+      </select>
+      <button type="button" className="btn btn-primary self-start" disabled={busy || choice === null} onClick={() => void saveFeatured()}>保存</button>
+    </section>
+    <section className="card stack g8 pad">
+      <h2 className="h-card">お知らせを出す</h2>
+      <label className="stack g4">見出し
+        <input className="input" maxLength={40} value={st.noticeTitle} onChange={(event) => act.set({ noticeTitle: event.target.value })} />
+      </label>
+      <label className="stack g4">本文
+        <textarea className="textarea" rows={3} maxLength={300} value={st.noticeBody} onChange={(event) => act.set({ noticeBody: event.target.value })} />
+      </label>
+      <button type="button" className="btn btn-primary self-start" disabled={!st.noticeTitle.trim() || !st.noticeBody.trim() || st.noticePending}
+        onClick={() => void act.postNotice()}>{st.noticePending ? '公開中…' : 'お知らせを出す'}</button>
+    </section>
+  </div>;
+}
