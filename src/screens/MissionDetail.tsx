@@ -6,12 +6,14 @@ import { Bar } from '../components/parts';
 import { MissionReport } from './MissionReport';
 import { EVENT_CODE_MISSION_ID } from '../logic/missions';
 import { Timeline } from '../components/Timeline';
+import { useAchievementCounts } from '../hooks/useAchievementCounts';
 import { supabase } from '../supabase/client';
 import { HelpRequest } from '../components/HelpRequest';
 
 export function MissionDetail({ m }: { m: MissionView }) {
   const { act, st, wide } = useApp();
   const available = !st.connected || m.id === EVENT_CODE_MISSION_ID;
+  const real = useAchievementCounts(st.history.length);   // 本番はこのミッションの本物の達成の数
   const help = !!supabase && m.id === 'm_help';
   return (
     <section aria-label="ミッションの詳細" className="detail">
@@ -50,7 +52,7 @@ export function MissionDetail({ m }: { m: MissionView }) {
       )}
       <MissionReport m={m} />
       {m.isFull && <div className="note-ok">✓ {m.fullText}</div>}
-      <Timeline missionId={m.id} title="このミッションのみんなの達成" catCount={m.n + (st.count[m.id] || 0)} catLabel="このミッションの達成の数" limit={5} />
+      <Timeline missionId={m.id} title="このミッションのみんなの達成" catCount={real ? real.byMission[m.id] || 0 : m.n + (st.count[m.id] || 0)} catLabel="このミッションの達成の数" limit={5} />
     </section>
   );
 }

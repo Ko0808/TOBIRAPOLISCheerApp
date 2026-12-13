@@ -44,7 +44,7 @@ export function KittenYard({ count, cap = 12, label, big = false }: { count: num
     const rnd = (a: number, b: number) => a + Math.random() * (b - a);
     const width = () => host.clientWidth;
     const span = (i: number) => { const l = L[i]; return [l.a * width(), l.b * width() - W] as const; };
-    const nextMode = (): Mode => { const r = Math.random(); return r < 0.5 ? 'hop' : r < 0.8 ? 'walk' : 'rest'; };
+    const nextMode = (): Mode => { const r = Math.random(); return r < 0.15 ? 'hop' : r < 0.75 ? 'walk' : 'rest'; };   // 歩くのを多く、跳ねるのは少しだけ
     const cats: Cat[] = [];
     for (let i = 0; i < shown; i++) {
       const { el, svg } = makeKit(i, 'kit-yard-cat');
@@ -63,13 +63,13 @@ export function KittenYard({ count, cap = 12, label, big = false }: { count: num
     /** 近くの別の段へ跳び移る（届く高さだけ） */
     function startLeap(c: Cat) {
       const here = L[c.on].h;
-      const cands = L.map((l, i) => ({ l, i })).filter(({ l, i }) => i !== c.on && Math.abs(l.h - here) <= (wide ? 130 : 85));
+      const cands = L.map((l, i) => ({ l, i })).filter(({ l, i }) => i !== c.on && Math.abs(l.h - here) <= (wide ? 80 : 55));
       if (!cands.length) return false;
       const { i } = cands[Math.floor(Math.random() * cands.length)];
       const [a, b] = span(i);
-      const x1 = Math.min(Math.max(c.x + c.dir * rnd(30, 140), a), Math.max(a, b));
+      const x1 = Math.min(Math.max(c.x + c.dir * rnd(16, 50), a), Math.max(a, b));
       c.dir = x1 >= c.x ? 1 : -1;
-      c.leap = { x0: c.x, y0: here, x1, y1: L[i].h, to: i, dur: 620 + Math.abs(x1 - c.x) * 1.2 };
+      c.leap = { x0: c.x, y0: here, x1, y1: L[i].h, to: i, dur: 700 + Math.abs(x1 - c.x) * 2 };
       c.mode = 'leap'; c.t = 0;
       return true;
     }
@@ -83,25 +83,25 @@ export function KittenYard({ count, cap = 12, label, big = false }: { count: num
         if (c.mode === 'leap' && c.leap) {             // 段から段へ
           const k = Math.min(1, c.t / c.leap.dur), lp = c.leap;
           c.x = lp.x0 + (lp.x1 - lp.x0) * k;
-          y = lp.y0 + (lp.y1 - lp.y0) * k + Math.sin(Math.PI * k) * (wide ? 60 : 40);
+          y = lp.y0 + (lp.y1 - lp.y0) * k + Math.sin(Math.PI * k) * (wide ? 22 : 16);
           pose = { jump: Math.min(1, Math.sin(Math.PI * k) * 1.6), tilt: -20 * Math.cos(Math.PI * k) };
           if (k >= 1) { c.on = lp.to; c.leap = undefined; c.mode = 'rest'; c.t = 0; c.until = rnd(300, 900); y = L[c.on].h; }
         } else {
           if (c.t > c.until) {
             c.t = 0;
-            if (!(big && Math.random() < 0.35 && startLeap(c))) {
-              c.mode = nextMode(); c.until = c.mode === 'rest' ? rnd(700, 1800) : rnd(1400, 3600);
+            if (!(big && Math.random() < 0.12 && startLeap(c))) {
+              c.mode = nextMode(); c.until = c.mode === 'rest' ? rnd(900, 2000) : c.mode === 'walk' ? rnd(3000, 6000) : rnd(900, 1600);
               if (Math.random() < 0.3) c.dir = c.dir === 1 ? -1 : 1;
             }
           }
           if (c.mode === 'hop') {                     // ぴょんぴょん
             const period = wide ? 520 : 460, hk = (c.t % period) / period, air = Math.sin(Math.PI * hk);
-            c.x += c.dir * dt * (wide ? 0.11 : 0.08);
-            y += air * (wide ? 30 : 20);
+            c.x += c.dir * dt * 0.05;
+            y += air * (wide ? 10 : 7);
             pose = { jump: Math.min(1, air * 1.3), tilt: -14 * Math.cos(Math.PI * hk) };
           } else if (c.mode === 'walk') {             // トコトコ
             c.phase += dt * 0.02;
-            c.x += c.dir * dt * 0.045;
+            c.x += c.dir * dt * 0.035;
             y += Math.abs(Math.sin(c.phase)) * 2;
             pose = { phase: c.phase, swing: 1 };
           }
