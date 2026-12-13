@@ -153,15 +153,22 @@ export function PieChart({ parts, unit, empty = 'この期間はまだいませ�
   );
 }
 
-export interface Stage { label: string; n: number }
+export interface Stage { label: string; n: number; by?: Record<string, number> }
+export interface StagePart { key: string; label: string; color: string }
 
-/** 流れの図（じょうご）。上から順に細っていく。上の段から何%残ったかと、最初から何%かを出す */
-export function Funnel({ stages, unit }: { stages: Stage[]; unit: string }) {
+/** 流れの図（じょうご）。上から順に細っていく。上の段から何%残ったかと、最初から何%かを出す。
+ *  parts を渡すと、各段の棒をその内訳（入口など）の割合で分けて色を塗る。分けた区切りは 2px のすき間 */
+export function Funnel({ stages, unit, parts }: { stages: Stage[]; unit: string; parts?: StagePart[] }) {
   const top = Math.max(1, stages[0]?.n || 0);
+  const [hi, setHi] = useState<{ stage: number; key: string } | null>(null);
+  const split = !!parts && parts.length >= 2;
   return (
     <ol className="funnel">
       {stages.map((s, i) => {
         const prev = i > 0 ? stages[i - 1].n : 0;
+        const w = Math.max(s.n > 0 ? 1.5 : 0, (s.n / top) * 100);
+        const segs = split ? parts!.map((p) => ({ ...p, v: s.by?.[p.key] || 0 })).filter((p) => p.v > 0) : [];
+        const tip = hi && hi.stage === i ? segs.find((g) => g.key === hi.key) : undefined;
         return (
           <li key={s.label}>
             <div className="spread t-md">
@@ -170,8 +177,28 @@ export function Funnel({ stages, unit }: { stages: Stage[]; unit: string }) {
                 {i > 0 && <span className="t-sub">　最初から {Math.round((s.n / top) * 100)}%</span>}
               </span>
             </div>
-            <div className="funnel-track"><span style={{ width: Math.max(s.n > 0 ? 1.5 : 0, (s.n / top) * 100) + '%', opacity: 1 - i * 0.13 }} /></div>
-            {i > 0 && <div className="t-xs t-sub">上の段の {prev ? Math.round((s.n / prev) * 100) : 0}% が進んだ</div>}
+            <div className="funnel-track">
+              {split ? (
+                <div className="funnel-split" style={{ width: w + '%' }} onPointerLeave={() => setHi(null)}>
+                  {segs.map((g) => {
+                    const label = g.label + '：' + g.v + unit + '（この段の' + Math.round((g.v / Math.max(1, s.n)) * 100) + '%）';
+                    return (
+                      <span
+                        key={g.key} role="img" aria-label={label} tabIndex={0}
+                        className={hi && hi.stage === i && hi.key !== g.key ? 'dim' : ''}
+                        style={{ flexGrow: g.v, background: g.color }}
+                        onPointerEnter={() => setHi({ stage: i, key: g.key })}
+                        onFocus={() => setHi({ stage: i, key: g.key })} onBlur={() => setHi(null)}
+                        onClick={() => setHi({ stage: i, key: g.key })}
+                      />
+                    );
+                  })}
+                </div>
+              ) : <span className="funnel-bar" style={{ width: w + '%', opacity: 1 - i * 0.13 }} />}
+            </div>
+            {tip
+              ? <div className="t-xs funnel-tip"><span className="viz-key" style={{ background: tip.color }} /> {tip.label}　<span className="t-bold">{tip.v}{unit}</span>　この段の{Math.round((tip.v / Math.max(1, s.n)) * 100)}%{i > 0 && stages[0].by?.[tip.key] ? '　同じ色で見に来た人の' + Math.round((tip.v / stages[0].by[tip.key]) * 100) + '%がここまで進んだ' : ''}</div>
+              : i > 0 && <div className="t-xs t-sub">上の段の {prev ? Math.round((s.n / prev) * 100) : 0}% が進んだ</div>}
           </li>
         );
       })}

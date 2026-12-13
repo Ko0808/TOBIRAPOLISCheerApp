@@ -63,7 +63,7 @@ function Pills<K extends string | number>({ label, items, value, onPick, disable
 }
 
 /** いくつでも選べるボタン（流れの図の絞りこみ） */
-function Checks({ label, items, on, setOn }: { label: string; items: { key: string; label: string; color: string }[]; on: string[]; setOn: (v: string[]) => void }) {
+function Checks({ label, items, on, setOn, keys = true }: { label: string; items: { key: string; label: string; color: string }[]; on: string[]; setOn: (v: string[]) => void; keys?: boolean }) {
   const all = on.length === items.length;
   return (
     <div role="group" aria-label={label} className="row g6 viz-pills">
@@ -76,7 +76,7 @@ function Checks({ label, items, on, setOn }: { label: string; items: { key: stri
             key={it.key} type="button" className="pill pill-check" aria-pressed={pressed}
             onClick={() => setOn(all ? [it.key] : pressed ? (on.length > 1 ? on.filter((k) => k !== it.key) : items.map((i) => i.key)) : [...on, it.key])}
           >
-            <span className="viz-key" style={{ background: it.color }} /> {it.label}
+            {keys && <span className="viz-key" style={{ background: it.color }} />} {it.label}
           </button>
         );
       })}
@@ -124,11 +124,25 @@ export function Insights({ d }: { d: AdminView }) {
 
   // 流れの図：選んだ入口と年齢層の人が、どこまで進んだか
   const fp = ppl.filter((p) => fRefs.includes(p.ref) && (!hasAge || fAges.includes(p.age || '')));
+  // 2つ以上選んだら、棒を選んだものの割合で分ける。絞りこんだほう（「すべて」でないほう）で分け、どちらも「すべて」なら入口で分ける
+  const refsAll = fRefs.length === refItems.length, agesAll = fAges.length === AGE_BANDS.length;
+  const splitBy: 'ref' | 'age' | null =
+    fRefs.length >= 2 && !refsAll ? 'ref'
+      : hasAge && fAges.length >= 2 && !agesAll ? 'age'
+        : fRefs.length >= 2 ? 'ref'
+          : hasAge && fAges.length >= 2 ? 'age' : null;
+  const funnelParts = splitBy === 'ref' ? refItems.filter((i) => fRefs.includes(i.key)) : splitBy === 'age' ? ageItems.filter((i) => fAges.includes(i.key)) : undefined;
+  const stage = (label: string, ok: (p: PersonRow) => boolean): Stage => {
+    const hit = fp.filter(ok);
+    const by: Record<string, number> = {};
+    if (splitBy) for (const p of hit) { const k = splitBy === 'ref' ? p.ref : p.age || ''; by[k] = (by[k] || 0) + 1; }
+    return { label, n: hit.length, by };
+  };
   const stages: Stage[] = [
-    { label: '見に来た', n: fp.length },
-    { label: 'アカウント登録', n: fp.filter((p) => p.google).length },
-    { label: d.live ? '達成まで' : '応援まで（達成あり）', n: fp.filter((p) => p.depth >= 1).length },
-    ...(d.live ? [] : [{ label: '参加まで', n: fp.filter((p) => p.depth >= 2).length }, { label: '制作・手伝いまで', n: fp.filter((p) => p.depth >= 3).length }]),
+    stage('見に来た', () => true),
+    stage('アカウント登録', (p) => p.google),
+    stage(d.live ? '達成まで' : '応援まで（達成あり）', (p) => p.depth >= 1),
+    ...(d.live ? [] : [stage('参加まで', (p) => p.depth >= 2), stage('制作・手伝いまで', (p) => p.depth >= 3)]),
   ];
   const allRefs = fRefs.length === refItems.length;
   const allAges = fAges.length === AGE_BANDS.length;
@@ -212,12 +226,12 @@ export function Insights({ d }: { d: AdminView }) {
       <section className="card stack g12 pad">
         <h2 className="h-card">どこまで進んだか<span className="t-sm t-sub" style={{ fontWeight: 400 }}>　入口{hasAge ? 'と年齢層' : ''}を選ぶと変わります</span></h2>
         <div className="stack g8">
-          <Checks label="入口" items={refItems} on={fRefs} setOn={setFRefs} />
-          {hasAge && <Checks label="年齢層" items={ageItems} on={fAges} setOn={setFAges} />}
+          <Checks label="入口" items={refItems} on={fRefs} setOn={setFRefs} keys={splitBy === 'ref'} />
+          {hasAge && <Checks label="年齢層" items={ageItems} on={fAges} setOn={setFAges} keys={splitBy === 'age'} />}
         </div>
         <p className="t-md funnel-sum">{sentence}</p>
-        <Funnel stages={stages} unit="人" />
-        <p className="t-xs t-sub">{periodName}に初めて来た人のうち、選んだ人だけを数えます。「すべて」以外は押したものを足していきます（例：Xとイベントのページを押すと、その2つから来た人）。</p>
+        <Funnel stages={stages} unit="人" parts={funnelParts} />
+        <p className="t-xs t-sub">{periodName}に初めて来た人のうち、選んだ人だけを数えます。「すべて」以外は押したものを足していきます（例：Xとイベントのページを押すと、その2つから来た人）。2つ以上選ぶと、棒が{splitBy === 'age' ? '年齢層' : '入口'}ごとの色に分かれます。色の部分を押すと、その人数と割合が出ます。</p>
       </section>
     </div>
   );
