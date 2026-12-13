@@ -204,7 +204,7 @@ export function AdminScreen() {
           { key: 'codes', label: 'コードとお知らせ' },
         ]}
       />
-        <span className="demo-chip">{d.live ? 'ミッション、イベント、コードはまだ仮です。お知らせとお礼の承認は保存されます' : 'デモ：数字と人はすべて仮です（' + A.summary.week + '）'}</span>
+        {!d.live && <span className="demo-chip">{'デモ：数字と人はすべて仮です（' + A.summary.week + '）'}</span>}
       </div>
       {st.adminTab === 'people' && st.memberId ? <MemberPage d={d} /> : <Pane d={d} />}
     </div>

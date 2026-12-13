@@ -1,5 +1,5 @@
 // ミッション一覧（「ミッション」と「デイリー」のタブ）。PC では右に詳細が並ぶ。
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../state/AppContext';
 import { TILE_DEFS } from '../logic/constants';
 import type { Filter, SortKey } from '../types';
@@ -7,6 +7,27 @@ import { Icon } from '../components/Icon';
 import { MissionRow } from '../components/MissionRow';
 import { Tabs } from '../components/parts';
 import { MissionDetail } from './MissionDetail';
+
+type StatusFilter = 'all' | 'not-done' | 'started' | 'done';
+
+function ListMenu<T extends string>({ label, icon, value, options, onPick }: { label: string; icon: string; value: T; options: { value: T; label: string }[]; onPick: (value: T) => void }) {
+  const menu = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const close = (event: PointerEvent) => {
+      if (menu.current && !menu.current.contains(event.target as Node)) menu.current.open = false;
+    };
+    document.addEventListener('pointerdown', close);
+    return () => document.removeEventListener('pointerdown', close);
+  }, []);
+  return (
+    <details ref={menu} className="admin-mission-sort" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false; }} onKeyDown={(e) => { if (e.key === 'Escape') { e.currentTarget.open = false; e.currentTarget.querySelector('summary')?.focus(); } }}>
+      <summary className={value !== options[0].value ? 'list-menu-active' : undefined} aria-label={`${label}（${options.find((option) => option.value === value)?.label}）`} title={label}><img src={`${import.meta.env.BASE_URL}icons/${icon}`} alt="" /></summary>
+      <div className="admin-mission-sort-menu" role="group" aria-label={label}>
+        {options.map((option) => <button key={option.value} type="button" aria-pressed={value === option.value} onClick={() => { onPick(option.value); if (menu.current) { menu.current.open = false; menu.current.querySelector('summary')?.focus(); } }}>{option.label}</button>)}
+      </div>
+    </details>
+  );
+}
 
 function GenreTiles() {
   const { st, act } = useApp();
@@ -65,6 +86,9 @@ function GenreTiles() {
 
 export function MissionsScreen() {
   const { st, act, wide, list, byId } = useApp();
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const main = statusFilter === 'done' ? [] : statusFilter === 'started' ? list.main.filter((m) => m.isStarted) : list.main;
+  const done = statusFilter === 'all' || statusFilter === 'done' ? list.done : [];
   const showList = wide || st.view === 'missions';
   const sel = st.sel ? byId[st.sel] : null;
   const showDetail = wide ? st.view === 'missions' && !!sel : st.view === 'detail';
@@ -87,26 +111,24 @@ export function MissionsScreen() {
             <div className="stack g12">
               <GenreTiles />
               <div className="row g8">
-                <span className="t-md t-sub">{list.main.length + list.done.length}件</span>
-                <label htmlFor="sort" className="push t-md t-sub">並べ替え</label>
-                <select id="sort" className="select select-pill" value={st.sort} onChange={(e) => act.set({ sort: e.target.value as SortKey })}>
-                  <option value="recommend">おすすめ順</option>
-                  <option value="pt">ポイントの高い順</option>
-                  <option value="popular">人気順</option>
-                  <option value="new">新しい順</option>
-                </select>
+                <span className="t-md t-sub" role="status">{main.length + done.length}件</span>
+                <div className="push row">
+                  <ListMenu<StatusFilter> label="ミッションの状態で絞り込む" icon="filter_list_24dp_1F1F1F_FILL0_wght400_GRAD0_opsz24.svg" value={statusFilter} onPick={setStatusFilter} options={[{ value: 'all', label: 'すべて' }, { value: 'not-done', label: '未達成' }, { value: 'started', label: 'チャレンジ中' }, { value: 'done', label: '達成済み' }]} />
+                  <ListMenu<SortKey> label="ミッションを並べ替える" icon="sort_24dp_1F1F1F_FILL0_wght400_GRAD0_opsz24.svg" value={st.sort} onPick={(sort) => act.set({ sort })} options={[{ value: 'recommend', label: 'おすすめ順' }, { value: 'pt', label: 'ポイントの高い順' }, { value: 'popular', label: '人気順' }, { value: 'new', label: '新しい順' }]} />
+                </div>
               </div>
+              {main.length + done.length === 0 && <p className="t-md t-sub">条件に合うミッションはありません。</p>}
               <div className="grid-1 grid-list">
-                {list.main.map((m) => <MissionRow key={m.id} m={m} {...row(m.id)} />)}
+                {main.map((m) => <MissionRow key={m.id} m={m} {...row(m.id)} />)}
               </div>
-              {list.done.length > 0 && (
+              {done.length > 0 && (
                 <>
                   <div className="row g12" style={{ marginTop: 8 }}>
-                    <span className="t-md t-bold t-sub t-nowrap">達成済み {list.done.length}</span>
+                    <span className="t-md t-bold t-sub t-nowrap">達成済み {done.length}</span>
                     <div className="grow" style={{ height: 1, background: 'var(--c-strong)' }} />
                   </div>
                   <div className="grid-1 grid-list">
-                    {list.done.map((m) => <MissionRow key={m.id} m={m} {...row(m.id)} />)}
+                    {done.map((m) => <MissionRow key={m.id} m={m} {...row(m.id)} />)}
                   </div>
                 </>
               )}

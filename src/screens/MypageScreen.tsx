@@ -2,7 +2,7 @@
 import { useApp } from '../state/AppContext';
 import { POINT_NAME } from '../logic/constants';
 import { fmt } from '../logic/format';
-import { mockMissions, mockUser } from '../data';
+import { mockUser } from '../data';
 import { titleList } from '../logic/ranking';
 import { Icon } from '../components/Icon';
 import { KittenYard } from '../components/KittenYard';
@@ -27,7 +27,7 @@ export function MypageScreen() {
       </div>
     );
   }
-  const title = titleList(mockMissions, st).current;
+  const title = st.pointsStatus === 'ready' ? titleList(st).current : null;
   const vals = [...mockUser.chart.values, st.todayGain];
   const maxC = Math.max(1, ...vals);
   const days = mockUser.chart.days;
@@ -37,13 +37,14 @@ export function MypageScreen() {
         <div className="row g14">
           <Avatar />
           <div className="grow">
-            <div className="t-bold" style={{ fontSize: 'var(--fs-xl)', letterSpacing: '0.04em' }}>{st.name}</div>
+            <DisplayNameEditor key={st.accountId || 'demo'} />
             <div className="t-sm t-sub">{st.via}でログイン中{st.admin ? '（管理者）' : ''}</div>
-            {title && <div className="t-sm t-bold t-link">称号　{title.name}</div>}
+            <div className={title ? 't-sm t-bold t-link' : 't-sm t-sub'}>
+              称号　{st.pointsStatus === 'loading' ? '読み込み中…' : st.pointsStatus === 'error' ? '取得できませんでした' : title?.name ?? '未取得'}
+            </div>
           </div>
           <button type="button" className="btn btn-outline" style={{ padding: '0 14px' }} onClick={() => act.go('account')}>アカウント管理</button>
         </div>
-        <DisplayNameEditor key={st.accountId || 'demo'} />
         <div className={st.connected ? 'stack g8' : 'grid-3'}>
           <div className="card stat" aria-live="polite">
             <span className="t-sm t-sub">{st.connected ? POINT_NAME : '累計'}</span>
@@ -68,7 +69,7 @@ export function MypageScreen() {
         <button type="button" className="tile-btn" style={{ minHeight: 'var(--tap-lg)', padding: '0 16px', gap: 12, borderRadius: 'var(--r-card)' }} onClick={() => act.go('rewards')}>
           <Icon name="gift" color="var(--c-icon-on)" />
           <span className="grow t-bold">報酬</span>
-          <span className="t-sm t-sub t-nowrap">{reward.nextLineShort}</span>
+          {st.pointsStatus === 'ready' && <span className="t-sm t-sub t-nowrap">{reward.nextLineShort}</span>}
           <span aria-hidden="true">›</span>
         </button>
         {!st.connected && <section className="card stack g6 pad">

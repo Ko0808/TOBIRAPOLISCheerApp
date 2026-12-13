@@ -10,7 +10,9 @@ import userJson from './mock/mock_user.json';
 import statsJson from './mock/mock_stats.json';
 import adminJson from './mock/mock_admin.json';
 
-export const mockMissions = missionsJson.missions as Mission[];
+// 管理画面のデモで一覧を編集しても、保存済みの達成のジャンルは変えない。
+export const missionCatalog: readonly Mission[] = missionsJson.missions as Mission[];
+export const mockMissions = [...missionCatalog];
 export type MockEvent = (typeof eventsJson)['events'][number];
 export const mockEvents = eventsJson;
 export const mockRanking = rankingJson;

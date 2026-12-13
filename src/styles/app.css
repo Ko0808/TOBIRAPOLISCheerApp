@@ -143,6 +143,31 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .textarea { padding: 10px 14px; resize: vertical; }
 .select { padding: 0 10px; font-size: var(--fs-md); }
 .select-pill { border-radius: var(--r-pill); }
+.admin-mission-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.admin-mission-add { min-width: var(--tap-min); height: var(--tap-min); padding: 0; gap: 0; white-space: nowrap; }
+.admin-mission-add:hover, .admin-mission-add:focus-visible { padding: 0 16px; }
+.admin-mission-add-label { display: inline-block; max-width: 0; overflow: hidden; vertical-align: bottom; opacity: 0; transition: max-width .2s, opacity .2s, margin-left .2s; }
+.admin-mission-add:hover .admin-mission-add-label, .admin-mission-add:focus-visible .admin-mission-add-label { max-width: 12em; margin-left: 4px; opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .admin-mission-add-label { transition: none; } }
+.admin-mission-tools + .card { margin-top: 16px; }
+.admin-mission-search { display: block; position: relative; flex: 1 1 220px; min-width: 0; }
+.admin-mission-search input { width: 100%; padding-left: 44px; background: #fff; }
+.admin-mission-search-icon { position: absolute; left: 14px; top: 50%; width: 20px; height: 20px; transform: translateY(-50%); pointer-events: none; }
+.admin-mission-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.admin-mission-sort { position: relative; flex: 0 0 var(--tap-min); }
+.admin-mission-sort summary { display: grid; place-items: center; width: var(--tap-min); height: var(--tap-min); cursor: pointer; list-style: none; }
+.admin-mission-sort summary::-webkit-details-marker { display: none; }
+.admin-mission-sort summary.list-menu-active { border-radius: 50%; background: var(--c-bg); }
+.admin-mission-sort img { width: 24px; height: 24px; }
+.admin-mission-sort summary:focus-visible { outline: 3px solid var(--c-focus-1); outline-offset: 2px; }
+.admin-mission-sort-menu { position: absolute; z-index: 2; top: 100%; right: 0; min-width: 190px; padding: 4px; border: 1px solid var(--c-line); border-radius: 8px; background: var(--c-surface); box-shadow: 0 4px 12px #0002; }
+.admin-mission-sort-menu button { display: block; width: 100%; min-height: var(--tap-min); padding: 0 12px; border: 0; border-radius: 4px; background: transparent; color: var(--c-text); font-size: var(--fs-md); text-align: left; cursor: pointer; }
+.admin-mission-sort-menu button:hover, .admin-mission-sort-menu button[aria-pressed='true'] { background: var(--c-bg); }
+.admin-mission-list { background: transparent; border: 0; border-radius: 0; }
+.admin-mission-row { padding: 12px 0; }
+.admin .card.pad.admin-mission-list-expandable { padding-bottom: 0; }
+.admin-mission-expand { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; min-height: var(--tap-min); margin-top: 8px; padding: 0 8px 0 0; border: 0; background: transparent; color: var(--c-text); font-size: var(--fs-md); cursor: pointer; }
+.admin-mission-expand img { width: 24px; height: 24px; }
 
 /* ---------- 全体の枠 ---------- */
 .app-root {
@@ -189,6 +214,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
 /* 中身 */
 .main { position: relative; flex: 1; min-height: 0; overflow-y: auto; padding: 20px 20px 28px; }
+.main-admin { background: #fff; }
 
 /* 下のタブ */
 .bnav { background: var(--c-surface); border-top: 1px solid var(--c-line); display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 0 2px 6px; flex-shrink: 0; }
@@ -250,6 +276,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .detail { display: flex; flex-direction: column; gap: 14px; }
 .mypage-wrap { position: absolute; top: 20px; left: 20px; right: 20px; bottom: 20px; display: flex; flex-direction: column; gap: 12px; }
 .mypage-left { display: flex; flex-direction: column; gap: 12px; min-height: 0; flex-shrink: 0; }
+.mypage-name { display: flex; align-items: flex-start; gap: 4px; }
+.mypage-name span { min-width: 0; overflow-wrap: anywhere; }
 .history { flex: 1; min-height: 120px; padding: 12px 16px 4px; display: flex; flex-direction: column; gap: 6px; }
 
 /* ホーム */
@@ -262,7 +290,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .daily-row-open { flex: 1; min-width: 0; min-height: var(--tap-min); text-align: left; border: none; background: transparent; padding: 0; color: var(--c-text); font-size: var(--fs-body); display: flex; flex-direction: column; justify-content: center; }
 
 /* ミッションの行（試作の Row8） */
-.mrow { padding: 12px 16px 8px; display: flex; flex-direction: column; gap: 4px; line-height: 1.6; }
+.mrow { position: relative; padding: 12px 16px 8px; display: flex; flex-direction: column; gap: 4px; line-height: 1.6; transition: border-color .15s, box-shadow .15s; }
+.mrow:hover { border-color: var(--c-accent); box-shadow: 0 3px 10px #0002; }
+.mrow-open { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; border-radius: inherit; background: transparent; cursor: pointer; }
+.mrow-category-icon { display: inline-flex; align-items: center; }
+.mrow-footer { min-height: var(--tap-min); }
+.mrow-action { position: relative; z-index: 2; }
 .mrow.done { background: var(--c-done-bg); }
 .badge-new { font-size: var(--fs-xs); font-weight: 700; line-height: 1.5; color: var(--c-on-dark); background: var(--c-badge-new); padding: 0 8px; border-radius: var(--r-pill); letter-spacing: 0.08em; }
 .check-dot { width: 20px; height: 20px; margin-top: 3px; border-radius: 10px; background: var(--c-ok-text); color: var(--c-surface); display: flex; align-items: center; justify-content: center; font-size: var(--fs-sm); font-weight: 700; flex-shrink: 0; }
@@ -474,21 +507,29 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
 /* 管理画面のイベント（日を押して足すカレンダー） */
 .ev-admin { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start; }
-@media (min-width: 1000px) { .ev-admin { grid-template-columns: minmax(0, 1fr) 320px; } .ev-side { position: sticky; top: 12px; } }
+.ev-calendar { border: 0; }
+.ev-side { background: #fff; border: 0; }
+@media (min-width: 1000px) { .ev-admin.has-selection { grid-template-columns: minmax(0, 1fr) 320px; } .ev-side { position: sticky; top: 12px; } }
 .mcal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid var(--c-line); border-left: 1px solid var(--c-line); }
 .mcal-wd { text-align: center; font-size: var(--fs-xs); color: var(--c-sub); padding: 4px 0; border-right: 1px solid var(--c-line); border-bottom: 1px solid var(--c-line); }
 .mcal-wd.sun, .mcal-num.sun { color: var(--c-sun); } .mcal-wd.sat, .mcal-num.sat { color: var(--c-sat); }
-.mcal-cell { min-height: 84px; display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 4px; text-align: left; background: var(--c-surface); border: 0; border-right: 1px solid var(--c-line); border-bottom: 1px solid var(--c-line); font: inherit; color: inherit; cursor: pointer; min-width: 0; }
+.mcal-cell { min-height: clamp(56px, 8vw, 10vh); display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 4px; text-align: left; background: var(--c-surface); border: 0; border-right: 1px solid var(--c-line); border-bottom: 1px solid var(--c-line); font: inherit; color: inherit; cursor: pointer; min-width: 0; }
 .mcal-cell.blank { background: var(--c-bg); cursor: default; }
+.ev-calendar, .ev-calendar .mcal-cell, .ev-calendar .mcal-cell.blank { background: #fff; }
 .mcal-cell:hover { background: var(--c-done-bg); }
+.ev-calendar .mcal-cell:not(.blank):hover { background: var(--c-done-bg); }
 .mcal-cell[aria-pressed='true'] { box-shadow: inset 0 0 0 2px var(--c-accent); }
 .mcal-num { font-size: var(--fs-sm); font-weight: 700; }
 .mcal-cell.today .mcal-num { background: var(--c-accent); color: var(--c-accent-text); border-radius: 999px; padding: 0 6px; align-self: flex-start; }
 .mcal-ev { font-size: 11px; line-height: 1.35; background: var(--c-ok-bg); color: var(--c-ok-text); border-radius: 4px; padding: 1px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mcal-more { font-size: 11px; color: var(--c-sub); }
-@media (max-width: 600px) { .mcal-cell { min-height: 56px; } .mcal-ev { font-size: 0; height: 6px; padding: 0; } }
+@media (max-width: 600px) { .mcal-ev { font-size: 0; height: 6px; padding: 0; } }
 .ev-time { width: 150px; }
 .ev-form { border-top: 1px solid var(--c-line); padding-top: 10px; }
+.ev-form [data-filled='true'] { background: #fff; }
+.ev-place { position: relative; display: block; }
+.ev-place img { position: absolute; right: 12px; top: 50%; width: 24px; height: 24px; transform: translateY(-50%); pointer-events: none; }
+.ev-place input { width: 100%; padding-right: 44px; }
 
 /* 達成のたびに出る子猫（KittenLayer） */
 .kit-layer{position:fixed;inset:0;pointer-events:none;z-index:200;overflow:hidden}

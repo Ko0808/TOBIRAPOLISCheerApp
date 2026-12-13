@@ -52,7 +52,7 @@ export default function App() {
         <div className="body-col">
           <Header />
           <StartBar />
-          <main className="main noscroll" key={st.view}>
+          <main className={'main noscroll' + (st.view === 'admin' ? ' main-admin' : '')} key={st.view}>
             <Screen />
           </main>
           {!wide && <BottomNav />}

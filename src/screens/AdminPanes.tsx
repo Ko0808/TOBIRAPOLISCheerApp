@@ -1,6 +1,6 @@
 // 管理画面の「ミッション」「イベント」タブと、参加者のマイページ（管理者が見る形）。
 // ミッションとイベントの足し引きはデモで、この画面の中だけに反映し、保存はしない（Supabase の表はまだ無い）。
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../state/AppContext';
 import { mockEvents, mockMissions } from '../data';
 import { CAT_LABELS, POINT_NAME, WEEKDAYS } from '../logic/constants';
@@ -42,9 +42,30 @@ const KIND_LABEL: Record<MissionKind, string> = {
   code: 'コード', text: '文を送る', approve: '運営が承認', buy: '購入',
 };
 const CATS = (Object.keys(CAT_LABELS) as MissionCat[]).filter((c) => c !== 'daily');
+type MissionSort = 'default' | 'title' | 'category' | 'points-desc' | 'points-asc';
+const MISSION_SORT_OPTIONS: { value: MissionSort; label: string }[] = [
+  { value: 'default', label: '元の順番' }, { value: 'title', label: '名前順' },
+  { value: 'category', label: 'ジャンル順' }, { value: 'points-desc', label: 'ポイントが多い順' },
+  { value: 'points-asc', label: 'ポイントが少ない順' },
+];
 
-function DemoNote({ children }: { children: string }) {
-  return <p className="admin-note">{children}</p>;
+function MissionActions({ title, onRemove }: { title: string; onRemove: () => void }) {
+  const menu = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const close = (event: PointerEvent) => {
+      if (menu.current && !menu.current.contains(event.target as Node)) menu.current.open = false;
+    };
+    document.addEventListener('pointerdown', close);
+    return () => document.removeEventListener('pointerdown', close);
+  }, []);
+  return (
+    <details ref={menu} className="admin-mission-sort" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false; }} onKeyDown={(e) => { if (e.key === 'Escape') { e.currentTarget.open = false; e.currentTarget.querySelector('summary')?.focus(); } }}>
+      <summary aria-label={`${title}の操作`} title="ミッションの操作"><img src={`${import.meta.env.BASE_URL}icons/more_horiz_24dp_1F1F1F_FILL0_wght400_GRAD0_opsz24.svg`} alt="" /></summary>
+      <div className="admin-mission-sort-menu" role="group" aria-label={`${title}の操作`}>
+        <button type="button" onClick={onRemove}>消す…</button>
+      </div>
+    </details>
+  );
 }
 
 export function MissionsAdmin() {
@@ -55,8 +76,29 @@ export function MissionsAdmin() {
   const [pt, setPt] = useState('100');
   const [desc, setDesc] = useState('');
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [expanded, setExpanded] = useState(false);
+  const [sort, setSort] = useState<MissionSort>('default');
+  const sortMenu = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const close = (event: PointerEvent) => {
+      if (sortMenu.current && !sortMenu.current.contains(event.target as Node)) sortMenu.current.open = false;
+    };
+    document.addEventListener('pointerdown', close);
+    return () => document.removeEventListener('pointerdown', close);
+  }, []);
   const [open, setOpen] = useState(false);   // 足す欄は押したときだけ出す（一覧を先に見せる）
   const list = mockMissions.filter((m) => m.cat !== 'daily');
+  const term = query.trim().normalize('NFKC').toLocaleLowerCase();
+  const filtered = list.filter((m) => [m.title, m.desc, CAT_LABELS[m.cat], KIND_LABEL[m.kind]]
+    .some((value) => value.normalize('NFKC').toLocaleLowerCase().includes(term)));
+  const sorted = [...filtered].sort((a, b) => {
+    if (sort === 'title') return a.title.localeCompare(b.title, 'ja');
+    if (sort === 'category') return CAT_LABELS[a.cat].localeCompare(CAT_LABELS[b.cat], 'ja');
+    if (sort === 'points-desc') return b.pt - a.pt;
+    if (sort === 'points-asc') return a.pt - b.pt;
+    return 0;
+  });
   const ptNum = Math.round(Number(pt));
   const ok = title.trim() !== '' && ptNum > 0;
   const add = () => {
@@ -71,7 +113,6 @@ export function MissionsAdmin() {
   };
   return (
     <div className="stack g12" data-rev={st.rev}>
-      <DemoNote>デモ：足したり消したりすると、ミッションの一覧にすぐ反映します。保存はまだしないので、再読み込みで元に戻ります。</DemoNote>
       {open && (
       <section className="card stack g10 pad">
         <div className="spread"><h2 className="h-card">ミッションを足す</h2><button type="button" className="btn btn-outline" style={{ padding: '0 14px' }} onClick={() => setOpen(false)}>閉じる</button></div>
@@ -94,13 +135,27 @@ export function MissionsAdmin() {
         <button type="button" className="btn btn-primary self-start" style={{ padding: '0 20px' }} disabled={!ok} onClick={add}>足す</button>
       </section>
       )}
-      <section className="card stack pad">
-        <div className="spread" style={{ marginBottom: 4 }}>
+      <div className="admin-mission-tools">
+        <label className="admin-mission-search">
+          <img className="admin-mission-search-icon" src={`${import.meta.env.BASE_URL}icons/search_24dp_1F1F1F_FILL0_wght400_GRAD0_opsz24.svg`} alt="" />
+          <input className="input" type="search" aria-label="ミッションを検索" value={query} onChange={(e) => { setQuery(e.target.value); setConfirmId(null); setExpanded(false); }} />
+        </label>
+        {!open && <button type="button" className="btn btn-primary admin-mission-add" aria-label="ミッションを足す" onClick={() => setOpen(true)}><span aria-hidden="true">＋</span><span className="admin-mission-add-label" aria-hidden="true">ミッションを足す</span></button>}
+      </div>
+      <section className={'card stack pad admin-mission-list' + (filtered.length > 10 ? ' admin-mission-list-expandable' : '')}>
+        <div className="admin-mission-heading">
           <h2 className="h-card">今のミッション {list.length}件（デイリーを除く）</h2>
-          {!open && <button type="button" className="btn btn-primary" style={{ padding: '0 16px' }} onClick={() => setOpen(true)}>＋ ミッションを足す</button>}
+          <details ref={sortMenu} className="admin-mission-sort" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false; }} onKeyDown={(e) => { if (e.key === 'Escape') { e.currentTarget.open = false; e.currentTarget.querySelector('summary')?.focus(); } }}>
+            <summary aria-label="ミッションを並べかえ" title="ミッションを並べかえ"><img src={`${import.meta.env.BASE_URL}icons/sort_24dp_1F1F1F_FILL0_wght400_GRAD0_opsz24.svg`} alt="" /></summary>
+            <div className="admin-mission-sort-menu" role="group" aria-label="並べかえ方法">
+              {MISSION_SORT_OPTIONS.map((option) => <button key={option.value} type="button" aria-pressed={sort === option.value} onClick={() => { setSort(option.value); setConfirmId(null); if (sortMenu.current) { sortMenu.current.open = false; sortMenu.current.querySelector('summary')?.focus(); } }}>{option.label}</button>)}
+            </div>
+          </details>
         </div>
-        {list.map((m) => (
-          <div key={m.id} className="row g10 line-item" style={{ minHeight: 'var(--tap-lg)', padding: '6px 0', flexWrap: 'wrap' }}>
+        {term && <p className="t-sm t-sub" role="status">{filtered.length}件見つかりました</p>}
+        {filtered.length === 0 && <p className="t-sm t-sub" style={{ padding: '12px 0' }}>{term ? '該当するミッションはありません。検索する言葉を変えてください。' : 'ミッションはまだありません。'}</p>}
+        {(expanded ? sorted : sorted.slice(0, 10)).map((m) => (
+          <div key={m.id} className="row g10 admin-mission-row" style={{ minHeight: 'var(--tap-lg)', flexWrap: 'wrap' }}>
             <span className="grow stack g2" style={{ minWidth: 200 }}>
               <span className="t-md t-bold">{m.title}</span>
               <span className="t-xs t-sub">{CAT_LABELS[m.cat]}　+{fmt(m.pt)}　{KIND_LABEL[m.kind]}</span>
@@ -111,10 +166,14 @@ export function MissionsAdmin() {
                 <button type="button" className="btn btn-outline" style={{ padding: '0 14px' }} onClick={() => setConfirmId(null)}>やめる</button>
               </span>
             ) : (
-              <button type="button" className="btn btn-quiet-danger" style={{ padding: '0 12px' }} onClick={() => setConfirmId(m.id)}>消す…</button>
+              <MissionActions title={m.title} onRemove={() => setConfirmId(m.id)} />
             )}
           </div>
         ))}
+        {filtered.length > 10 && <button type="button" className="admin-mission-expand" aria-expanded={expanded} onClick={() => { setExpanded(!expanded); setConfirmId(null); }}>
+          <span>{expanded ? '閉じる' : 'さらに見る'}</span>
+          <img src={`${import.meta.env.BASE_URL}icons/arrow_right_24dp_1F1F1F_FILL0_wght400_GRAD0_opsz24.svg`} alt="" style={{ transform: expanded ? 'rotate(90deg)' : undefined }} />
+        </button>}
       </section>
     </div>
   );
@@ -128,7 +187,7 @@ export function EventsAdmin() {
   const [start, setStart] = useState('22:00');
   const [end, setEnd] = useState('');
   const [title, setTitle] = useState('');
-  const [place, setPlace] = useState('Cluster');
+  const [place, setPlace] = useState('');
   const [mid, setMid] = useState('');
   const [confirmIdx, setConfirmIdx] = useState<number | null>(null);
   const joinMissions = mockMissions.filter((m) => m.cat === 'join');
@@ -143,10 +202,9 @@ export function EventsAdmin() {
   const dayEvents = sel === null ? [] : E.events.map((e, i) => ({ e, i })).filter(({ e }) => e.d === sel);
   return (
     <div className="stack g12" data-rev={st.rev}>
-      <DemoNote>デモ：足したり消したりすると、イベントカレンダーにすぐ反映します。保存はまだしないので、再読み込みで元に戻ります。</DemoNote>
-      <div className="ev-admin">
-        <section className="card stack g8 pad">
-          <h2 className="h-card">{E.year}年{E.month}月<span className="t-sm t-sub" style={{ fontWeight: 400 }}>　日を押すと予定を足せます</span></h2>
+      <div className={'ev-admin' + (sel !== null ? ' has-selection' : '')}>
+        <section className="card stack g8 pad ev-calendar">
+          <h2 className="h-card">{E.year}年{E.month}月</h2>
           <div className="mcal" role="group" aria-label={E.month + '月のカレンダー'}>
             {WEEKDAYS.map((w, i) => <div key={w} aria-hidden="true" className={'mcal-wd' + (i === 0 ? ' sun' : i === 6 ? ' sat' : '')}>{w}</div>)}
             {cells.map((dd, k) => dd === 0 ? <div key={'b' + k} className="mcal-cell blank" /> : (
@@ -163,11 +221,7 @@ export function EventsAdmin() {
             ))}
           </div>
         </section>
-        <section className="card stack g10 pad ev-side">
-          {sel === null ? (
-            <p className="t-md t-sub">カレンダーの日を押してください。その日の予定と、足す欄が出ます。</p>
-          ) : (
-            <>
+        {sel !== null && <section className="card stack g10 pad ev-side">
               <h2 className="h-card">{E.month}月{sel}日（{wd(sel)}）</h2>
               {dayEvents.length === 0 && <p className="t-sm t-sub">この日の予定はまだありません。</p>}
               {dayEvents.map(({ e, i }) => (
@@ -188,14 +242,17 @@ export function EventsAdmin() {
               ))}
               <div className="stack g8 ev-form">
                 <span className="label">この日に予定を足す</span>
-                <input className="input" value={title} placeholder="イベントの名前（例：もくもく会）" aria-label="イベントの名前" onChange={(e) => setTitle(e.target.value)} />
+                <input className="input" data-filled={!!title.trim()} value={title} placeholder="イベントの名前（例：もくもく会）" aria-label="イベントの名前" onChange={(e) => setTitle(e.target.value)} />
                 <div className="row g6 t-sm" style={{ flexWrap: 'wrap' }}>
-                  <input className="input ev-time" type="time" value={start} aria-label="始まり" onChange={(e) => setStart(e.target.value)} />
+                  <input className="input ev-time" data-filled={!!start} type="time" value={start} aria-label="始まり" onChange={(e) => setStart(e.target.value)} />
                   <span>〜</span>
-                  <input className="input ev-time" type="time" value={end} aria-label="終わり（任意）" onChange={(e) => setEnd(e.target.value)} />
+                  <input className="input ev-time" data-filled={!!end} type="time" value={end} aria-label="終わり（任意）" onChange={(e) => setEnd(e.target.value)} />
                 </div>
-                <input className="input" value={place} placeholder="場所（例：Cluster、DiscordのVC）" aria-label="場所" onChange={(e) => setPlace(e.target.value)} />
-                <select className="select" value={mid} aria-label="つなぐミッション" onChange={(e) => setMid(e.target.value)}>
+                <label className="ev-place">
+                  <img src={`${import.meta.env.BASE_URL}icons/location_on_24dp_1F1F1F_FILL0_wght400_GRAD0_opsz24.svg`} alt="" />
+                  <input className="input" data-filled={!!place.trim()} value={place} placeholder="場所（例：Cluster、DiscordのVC）" aria-label="場所" onChange={(e) => setPlace(e.target.value)} />
+                </label>
+                <select className="select" data-filled={!!mid} value={mid} aria-label="つなぐミッション" onChange={(e) => setMid(e.target.value)}>
                   <option value="">ミッションにつながない</option>
                   {joinMissions.map((m) => <option key={m.id} value={m.id}>ミッション：{m.title}</option>)}
                 </select>
@@ -204,9 +261,7 @@ export function EventsAdmin() {
                   <button type="button" className="btn btn-outline" style={{ padding: '0 14px' }} onClick={() => setSel(null)}>閉じる</button>
                 </div>
               </div>
-            </>
-          )}
-        </section>
+        </section>}
       </div>
     </div>
   );

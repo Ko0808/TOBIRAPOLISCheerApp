@@ -31,6 +31,7 @@ export interface Mission {
 
 /** 画面に出すために、状態から計算した値を足したミッション */
 export interface MissionView extends Mission {
+  flow: 'demo' | 'code' | 'help' | 'unavailable';
   catLabel: string;
   ptLabel: string;
   ptShow: string;

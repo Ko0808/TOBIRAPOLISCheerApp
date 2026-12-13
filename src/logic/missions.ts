@@ -4,7 +4,15 @@ import { CAT_LABELS } from './constants';
 import { fmt } from './format';
 import { supabase } from '../supabase/client';
 
-export const EVENT_CODE_MISSION_ID = 'j_ev';
+const SUPABASE_CODE_MISSIONS = new Set(['j_ev', 'j_live', 'j_moku', 'v_q']);
+
+/** 一覧・詳細・操作で共有する、この接続先でのミッションの進め方。 */
+function missionFlow(m: Mission, connected: boolean): MissionView['flow'] {
+  if (!connected) return 'demo';
+  if (supabase && m.id === 'm_help') return 'help';
+  if (m.kind === 'code' && (supabase ? SUPABASE_CODE_MISSIONS.has(m.id) : m.id === 'j_ev')) return 'code';
+  return 'unavailable';
+}
 
 /** Xの投稿画面のURLを組み立てる（xPostText がある物だけ） */
 export function missionUrl(m: Mission): string {
@@ -25,16 +33,24 @@ export function decorate(m: Mission, st: AppState, startClear: boolean): Mission
   const sg = st.stage[m.id] || '';
   const daily = m.cat === 'daily';
   const full = !m.repeat && cnt >= m.limit;
-  const locked = logged && m.cat === 'make' && !startClear;
-  const needX = logged && m.kind === 'xcount' && !st.linked.X && st.via !== 'X';
-  const started = !full && !locked && sg !== '';
-  const available = !st.connected || (supabase ? ['j_ev', 'j_live', 'j_moku', 'v_q'].includes(m.id) : m.id === EVENT_CODE_MISSION_ID);
-  const idle = available && !full && !locked && sg === '';
+  const flow = missionFlow(m, st.connected);
+  const locked = flow === 'demo' && logged && m.cat === 'make' && !startClear;
+  const needX = flow === 'demo' && logged && m.kind === 'xcount' && !st.linked.X && st.via !== 'X';
+  const canChallenge = (flow === 'demo' || flow === 'code') && !full && !locked;
+  const started = canChallenge && sg !== '';
+  const statusText = flow === 'unavailable' ? '準備中'
+    : flow === 'help' ? (logged ? '申請受付中' : 'ログインして申請')
+    : !logged ? 'ログインで挑戦'
+    : locked ? '未開放'
+    : full ? '達成'
+    : started ? 'チャレンジ中'
+    : needX ? 'X連携が必要' : '未達成';
   const url = missionUrl(m);
   const rate = m.rate || 0;
   const k = m.kind;
   return {
     ...m,
+    flow,
     url,
     catLabel: CAT_LABELS[m.cat],
     ptLabel: m.repeat ? '購入額の' + Math.round(rate * 100) + '%' : fmt(m.pt),
@@ -50,9 +66,9 @@ export function decorate(m: Mission, st: AppState, startClear: boolean): Mission
     needX: needX && !full,
     needLogin: !logged,
     isNewShown: !!m.isNew && !st.seen[m.id],
-    hasPeriod: !!m.period && !(st.connected && available),
-    showChallenge: idle,
-    challengeLabel: !logged ? 'ログインしてチャレンジ' : st.connected ? 'コードを入力する' : needX ? 'Xを連携してからチャレンジ' : url ? 'チャレンジ（' + m.site + 'を開く）' : 'チャレンジ',
+    hasPeriod: !!m.period && flow !== 'code',
+    showChallenge: canChallenge && !started,
+    challengeLabel: !logged ? 'ログインしてチャレンジ' : flow === 'code' ? 'コードを入力する' : needX ? 'Xを連携してからチャレンジ' : url ? 'チャレンジ（' + m.site + 'を開く）' : 'チャレンジ',
     needCheck: started && (k === 'check' || k === 'xcount'),
     needCode: started && k === 'code',
     needUrl: started && k === 'url',
@@ -65,7 +81,7 @@ export function decorate(m: Mission, st: AppState, startClear: boolean): Mission
       : m.site + 'で済ませたら押してください。',
     nextLabel: k === 'code' ? 'コードを入れる' : k === 'url' ? 'URLを送る' : k === 'approve' ? '承認待ち' : k === 'xcount' ? 'Xと照合' : k === 'text' ? '書いて送る' : k === 'buy' ? '購入を送る' : '確かめる',
     fullText: daily ? '今日はここまで達成。明日また挑戦できます' : m.monthly ? '今月は達成しました。来月また送れます' : '達成しました',
-    statusText: !available ? '準備中' : !logged ? 'ログインで挑戦' : locked ? '未開放' : full ? '達成' : started ? 'チャレンジ中' : needX ? 'X連携が必要' : '未達成',
+    statusText,
     statusTone: full ? 'ok' : started || needX ? 'point' : 'sub',
     isDoneCard: full && !daily,
     countText: daily ? '今日 ' + cnt + '/' + m.limit + '回' : '',
