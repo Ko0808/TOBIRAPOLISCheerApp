@@ -7,7 +7,10 @@ import { half } from '../logic/admin-input';
 interface Request { id: string; name: string; description: string; created_at: string; link?: string | null; user_id?: string; ach?: number; helps_approved?: number }
 
 /** 押して開いてよいリンクか（https だけ） */
-const safeLink = (v?: string | null) => (v && /^https:\/\/\S+$/.test(v) ? v : null);
+const safeLink = (v?: string | null) => {
+  if (!v || !/^https:\/\/\S+$/.test(v)) return null;
+  try { return new URL(v).protocol === 'https:' ? v : null; } catch { return null; }   // 壊れたリンクは「リンクなし」にする
+};
 const linkKind = (v: string) => (/drive\.google\.com|docs\.google\.com/.test(v) ? 'Googleドライブ' : new URL(v).hostname);
 
 /** お礼の定型文。押すと文の欄に入る（そのあと書きかえてもよい） */
