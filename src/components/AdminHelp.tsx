@@ -10,6 +10,21 @@ interface Request { id: string; name: string; description: string; created_at: s
 const safeLink = (v?: string | null) => (v && /^https:\/\/\S+$/.test(v) ? v : null);
 const linkKind = (v: string) => (/drive\.google\.com|docs\.google\.com/.test(v) ? 'Googleドライブ' : new URL(v).hostname);
 
+/** お礼の定型文。押すと文の欄に入る（そのあと書きかえてもよい） */
+const THANKS_TEMPLATES = [
+  'お手伝いありがとうございます！とても助かりました。',
+  'すてきな作品をありがとうございます！みんなで大切に使わせてもらいます。',
+  'あなたの手伝いを運営が確かめました。ありがとうございます！',
+];
+export function ThanksTemplates({ value, onPick }: { value: string; onPick: (v: string) => void }) {
+  return (
+    <div role="group" aria-label="お礼の定型文" className="row g6" style={{ flexWrap: 'wrap' }}>
+      <span className="t-sm t-sub">定型から選ぶ</span>
+      {THANKS_TEMPLATES.map((t, i) => <button key={t} type="button" className="pill" aria-pressed={value === t} title={t} onClick={() => onPick(t)}>{['助かった', '作品へのお礼', 'ていねい'][i]}</button>)}
+    </div>
+  );
+}
+
 /** 手伝った内容。長いときは2行で切って、押すと全文 */
 export function HelpText({ text }: { text: string }) {
   const [full, setFull] = useState(false);
@@ -51,6 +66,7 @@ export function AdminHelp() {
   return <div className="stack g12">
     <section className="card stack g8 pad">
       <label htmlFor="help-thanks" className="h-card">承認時に届けるお礼</label>
+      <ThanksTemplates value={thanks} onPick={setThanks} />
       <textarea id="help-thanks" className="textarea" rows={2} maxLength={120} value={thanks} onChange={(e) => setThanks(e.target.value)} />
       <p className="t-xs t-sub">この画面で入力した文章を、承認するたびに本人へ届けます。</p>
     </section>

@@ -377,6 +377,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .grid-list { grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 12px; align-items: start; }
   .grid-daily { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
   .grid-hero { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
+  .grid-hero.hero-funnel { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); align-items: start; }
   .grid-kpi { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
   .events-layout { display: grid; grid-template-columns: minmax(0, 440px) minmax(0, 1fr); gap: 28px; align-items: start; }
   .missions-row { display: flex; gap: 24px; align-items: flex-start; }

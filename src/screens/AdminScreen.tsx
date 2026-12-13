@@ -11,7 +11,7 @@ import { EventsAdmin, MemberPage, MissionsAdmin } from './AdminPanes';
 import { Insights } from './AdminInsights';
 import { Icon } from '../components/Icon';
 import { supabase } from '../supabase/client';
-import { AdminHelp, HelpText } from '../components/AdminHelp';
+import { AdminHelp, HelpText, ThanksTemplates } from '../components/AdminHelp';
 
 const A = mockAdmin;
 
@@ -114,6 +114,7 @@ function ThanksApprove() {
       <div className="t-md t-sub">手伝った内容と成果物を確かめて承認すると、本人にお礼の通知が届きます。名前を押すとその人のまとめ、内容を押すと全文が出ます。通知の文は下で書きかえられます（全員に同じ文。1人ずつの文は書きません）。</div>
       <section className="card stack g8 pad">
         <label htmlFor="thanks-text" className="h-card">届く通知の文</label>
+        <ThanksTemplates value={st.thanksText} onPick={(v) => act.set({ thanksText: v })} />
         <textarea id="thanks-text" className="textarea" rows={2} maxLength={120} value={st.thanksText} onChange={(e) => act.set({ thanksText: e.target.value })} />
         <div className="spread t-xs t-sub"><span>承認するとこの文がそのまま届きます。名前は入りません。</span><span>{st.thanksText.length}/120</span></div>
         {st.thanksText !== A.thanksTemplate && <button type="button" className="btn btn-outline self-start" style={{ padding: '0 14px' }} onClick={() => act.set({ thanksText: A.thanksTemplate })}>元の文に戻す</button>}
@@ -153,6 +154,8 @@ function ThanksApprove() {
 /** お知らせと今週の注目。イベントのコードは「ミッション」で足すときに自動で作る */
 function Codes() {
   const { st, act } = useApp();
+  const [preview, setPreview] = useState(false);
+  const [today] = useState(() => new Date().toLocaleDateString('ja-JP', { timeZone: 'Asia/Tokyo' }));
   return (
     <div className="stack g12">
       <section className="card stack g8 pad">
@@ -164,13 +167,28 @@ function Codes() {
       <section className="card stack g8 pad">
         <h2 className="h-card">お知らせを出す</h2>
         <label className="stack g4"><span className="label">見出し</span>
-          <input className="input" maxLength={40} value={st.noticeTitle} onChange={(e) => act.set({ noticeTitle: e.target.value })} /></label>
+          <input className="input" maxLength={40} value={st.noticeTitle} onChange={(e) => { act.set({ noticeTitle: e.target.value }); setPreview(false); }} /></label>
         <label className="stack g4"><span className="label">本文</span>
-          <textarea className="textarea" rows={3} maxLength={300} value={st.noticeBody} onChange={(e) => act.set({ noticeBody: e.target.value })} /></label>
-        <div className="row g8" style={{ flexWrap: 'wrap' }}>
-          <button type="button" className="btn btn-primary" style={{ padding: '0 16px' }} disabled={!st.noticeTitle.trim() || st.noticePending} onClick={() => void act.postNotice()}>{st.noticePending ? '公開中…' : 'お知らせを出す'}</button>
-          <span className="t-md t-sub">右上のベルのお知らせに、先頭で出ます。</span>
-        </div>
+          <textarea className="textarea" rows={3} maxLength={300} value={st.noticeBody} onChange={(e) => { act.set({ noticeBody: e.target.value }); setPreview(false); }} /></label>
+        {!preview ? (
+          <div className="row g8" style={{ flexWrap: 'wrap' }}>
+            <button type="button" className="btn btn-primary" style={{ padding: '0 16px' }} disabled={!st.noticeTitle.trim() || st.noticePending} onClick={() => setPreview(true)}>見え方を確かめる</button>
+            <span className="t-md t-sub">出す前に、ベルでの見え方を確かめます。</span>
+          </div>
+        ) : (
+          <div className="stack g8 notice-preview" role="region" aria-label="お知らせのプレビュー">
+            <span className="label">プレビュー（右上のベルのお知らせに、先頭でこう出ます）</span>
+            <div className="card stack g4 pad">
+              <div className="row g10 t-sm"><span className="t-sub">{today}</span><span className="t-bold t-link" style={{ letterSpacing: '0.06em' }}>お知らせ</span></div>
+              <div className="t-bold">{st.noticeTitle}</div>
+              {st.noticeBody.trim() && <div className="t-md t-sub" style={{ whiteSpace: 'pre-wrap' }}>{st.noticeBody}</div>}
+            </div>
+            <div className="row g8" style={{ flexWrap: 'wrap' }}>
+              <button type="button" className="btn btn-primary" style={{ padding: '0 16px' }} disabled={!st.noticeTitle.trim() || st.noticePending} onClick={() => { void act.postNotice(); setPreview(false); }}>{st.noticePending ? '公開中…' : 'この内容で出す'}</button>
+              <button type="button" className="btn btn-outline" style={{ padding: '0 16px' }} onClick={() => setPreview(false)}>直す</button>
+            </div>
+          </div>
+        )}
       </section>
     </div>
   );

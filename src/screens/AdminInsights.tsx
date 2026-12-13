@@ -1,7 +1,8 @@
 // 管理画面の「概要とデータ」。YouTube アナリティクスの詳細モードを手本に、期間と日／週を上の1列で選ぶ。
 // グラフの使い分け（調べた結果。技術仕様書にも書く）:
 //   折れ線 … 日ごとの増え減り（流れ）。アカウント登録した人と、していない人（仮ID）の2本を重ねて差を見る
-//   円     … 全体の中の割合。参加者の内訳（入口）と、どこまで関わったか（年齢層は集めないので出さない）
+//   円     … 全体の中の割合。参加者の内訳（入口）。年齢層は集めないので出さない。
+//            「どこまで関わったか」の円は、流れの図と中身が重なるので外した（12-13 レビュー）
 //   流れの図（横棒のじょうご）… 入口や年齢層を選ぶと、見に来た人がどこまで進んだかが段ごとに出る
 import { useState } from 'react';
 import type { AdminView } from '../hooks/useAdminData';
@@ -23,7 +24,6 @@ const RANGES: { key: Range; label: string }[] = [{ key: 7, label: '過去7日' }
 /** 色は中身ごとに固定（期間や絞りこみを変えても色が入れかわらない） */
 const REF_COLOR: Record<string, string> = { A: 'var(--viz-1)', B: 'var(--viz-2)', C: 'var(--viz-3)', D: 'var(--viz-4)', '': 'var(--viz-5)' };
 const AGE_COLOR = ['var(--viz-1)', 'var(--viz-2)', 'var(--viz-3)', 'var(--viz-4)', 'var(--viz-5)', 'var(--viz-6)'];
-const DEPTH_COLOR = ['var(--viz-o1)', 'var(--viz-o2)', 'var(--viz-o3)', 'var(--viz-o4)'];
 // 折れ線は入口の色（viz-1〜5）と重ならないよう、茶色（登録した人）と灰色（していない人）にする
 const C_GOOGLE = 'var(--viz-line-g)';
 const C_ANON = 'var(--viz-line-a)';
@@ -125,8 +125,6 @@ export function Insights({ d }: { d: AdminView }) {
   const newTotal = ppl.length;
   const refParts: Part[] = refItems.map((it) => ({ key: it.key || 'none', label: it.label, color: it.color, v: ppl.filter((p) => p.ref === it.key).length }));
   const ageParts: Part[] = ageItems.map((it) => ({ key: it.key, label: it.label, color: it.color, v: ppl.filter((p) => p.age === it.key).length }));
-  const depthLabels = d.live ? ['開いただけ', '達成まで'] : d.depth.map((x) => x.label);
-  const depthParts: Part[] = depthLabels.map((label, i) => ({ key: label, label, color: DEPTH_COLOR[d.live ? i * 2 : i], v: ppl.filter((p) => Math.min(p.depth, depthLabels.length - 1) === i).length }));
 
   // 流れの図：選んだ入口と年齢層の人が、どこまで進んだか
   const fp = ppl.filter((p) => fRefs.includes(p.ref) && (!hasAge || fAges.includes(p.age || '')));
@@ -235,7 +233,7 @@ export function Insights({ d }: { d: AdminView }) {
         )}
       </section>
 
-      <div className="grid-hero">
+      <div className="grid-hero hero-funnel">
         <section className="card stack g10 pad">
           <div className="spread" style={{ flexWrap: 'wrap', gap: 8 }}>
             <h2 className="h-card">参加者の内訳<span className="t-sm t-sub" style={{ fontWeight: 400 }}>　{periodName}に初めて来た{newTotal}人</span></h2>
@@ -246,12 +244,6 @@ export function Insights({ d }: { d: AdminView }) {
             : <PieChart parts={hasAge ? ageParts : []} unit="人" empty="年齢層は収集していないため未設定です。" />}
           <p className="t-xs t-sub">{split === 'ref' || !hasAge ? '入口は最初に開いたときの ?ref=（A〜D）です。' : hasAge ? '年齢層は見本です。' : '年齢層は収集していません。'}</p>
         </section>
-        <section className="card stack g10 pad">
-          <h2 className="h-card">どこまで関わったか<span className="t-sm t-sub" style={{ fontWeight: 400 }}>　{periodName}に初めて来た{newTotal}人</span></h2>
-          <PieChart parts={depthParts} unit="人" />
-          <p className="t-xs t-sub">1人を一番深い関わり方で数えます。細い扇は、右の一覧で数と割合を見てください。</p>
-        </section>
-      </div>
 
       <section className="card stack g12 pad">
         <h2 className="h-card">どこまで進んだか<span className="t-sm t-sub" style={{ fontWeight: 400 }}>　入口{hasAge ? 'と年齢層' : ''}を選ぶと変わります</span></h2>
@@ -263,6 +255,7 @@ export function Insights({ d }: { d: AdminView }) {
         <Funnel stages={stages} unit="人" parts={funnelParts} />
         <p className="t-xs t-sub">{periodName}に初めて来た人のうち、選んだ人だけを数えます。「すべて」以外は押したものを足していきます（例：Xとイベントのページを押すと、その2つから来た人）。2つ以上選ぶと、棒が{splitBy === 'age' ? '年齢層' : '入口'}ごとの色に分かれます。色の部分を押すと、その人数と割合が出ます。</p>
       </section>
+      </div>
     </div>
   );
 }
