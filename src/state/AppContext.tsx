@@ -104,6 +104,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!supabase) return;
     const client = supabase;
+    void act.refreshNotices().catch(() => act.set({ noticesStatus: 'error' }));
     const { data: { subscription } } = client.auth.onAuthStateChange((_event, session) => {
       const user = session?.user;
       if (!user || user.is_anonymous) { act.syncAccount(null); return; }
@@ -118,6 +119,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
     void startSupabaseSession().catch(() => act.toast('接続できませんでした。時間をおいて再読み込みしてください。'));
     return () => subscription.unsubscribe();
   }, [act]);
+
+  useEffect(() => {
+    if (!supabase || !st.logged || !st.accountId) { act.set({ helpNotifications: [], helpNotificationsStatus: 'ready' }); return; }
+    let alive = true;
+    act.set({ helpNotifications: [], helpNotificationsStatus: 'loading' });
+    void supabase.rpc('my_help_notifications').then(({ data, error }) => {
+      if (!alive) return;
+      if (error || !Array.isArray(data)) { act.set({ helpNotificationsStatus: 'error' }); return; }
+      act.set({ helpNotifications: data.map((n) => ({ id: n.id, thanks: n.thanks, points: n.points, approvedAt: n.approved_at })), helpNotificationsStatus: 'ready' });
+    }, () => { if (alive) act.set({ helpNotificationsStatus: 'error' }); });
+    return () => { alive = false; };
+  }, [act, st.logged, st.accountId]);
 
   // ダークモードは :root の data-theme で切りかえる（色は theme/tokens.css）
   useEffect(() => { document.documentElement.dataset.theme = st.dark ? 'dark' : 'light'; }, [st.dark]);

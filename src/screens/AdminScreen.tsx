@@ -1,5 +1,5 @@
 // 管理画面（デモ）。管理者のときだけ、メニューのマイページの下に「管理」のタブが増えて入れる。
-// 数と人は、Supabase の admin_stats() と admin_participants() から取る（hooks/useAdminData.ts）。取れないときは仮のデータ（mock_admin.json）。
+// 数と人は Supabase から取る。接続時の取得失敗は画面に表示する。
 // お礼の承認はまだ仮（thanks の表と関数は未作成）。
 import { useState, type ComponentType } from 'react';
 import { useApp } from '../state/AppContext';
@@ -10,6 +10,8 @@ import { useAdminData, type AdminView } from '../hooks/useAdminData';
 import { EventsAdmin, MemberPage, MissionsAdmin } from './AdminPanes';
 import { Insights } from './AdminInsights';
 import { Icon } from '../components/Icon';
+import { supabase } from '../supabase/client';
+import { AdminHelp } from '../components/AdminHelp';
 
 const A = mockAdmin;
 
@@ -105,6 +107,7 @@ function People({ d }: { d: AdminView }) {
 
 function ThanksApprove() {
   const { st, act } = useApp();
+  if (supabase) return <AdminHelp />;
   const waiting = A.approvals.filter((a) => !st.approved[a.id]).length;
   return (
     <div className="stack g12">
@@ -165,8 +168,8 @@ function Codes() {
         <label className="stack g4"><span className="label">本文</span>
           <textarea className="textarea" rows={3} maxLength={300} value={st.noticeBody} onChange={(e) => act.set({ noticeBody: e.target.value })} /></label>
         <div className="row g8" style={{ flexWrap: 'wrap' }}>
-          <button type="button" className="btn btn-primary" style={{ padding: '0 16px' }} disabled={!st.noticeTitle.trim()} onClick={act.postNotice}>{st.extraNotice ? 'この文で出し直す' : 'お知らせを出す'}</button>
-          <span className="t-md t-sub">右上のベルのお知らせに、先頭で出ます。届いたご意見 {st.opCount}件</span>
+          <button type="button" className="btn btn-primary" style={{ padding: '0 16px' }} disabled={!st.noticeTitle.trim() || st.noticePending} onClick={() => void act.postNotice()}>{st.noticePending ? '公開中…' : 'お知らせを出す'}</button>
+          <span className="t-md t-sub">右上のベルのお知らせに、先頭で出ます。</span>
         </div>
       </section>
     </div>
@@ -181,6 +184,8 @@ export function AdminScreen() {
   if (!st.logged || !st.admin) {
     return <div className="panel pad">管理者だけが見られる画面です。</div>;
   }
+  if (d.status === 'loading') return <div className="panel pad" role="status">管理データを読み込んでいます…</div>;
+  if (d.status === 'error') return <div className="panel pad" role="alert">管理データを取得できませんでした。通信状態を確認して、ページを再読み込みしてください。</div>;
   const waiting = A.approvals.filter((a) => !st.approved[a.id]).length;
   const Pane = PANES[st.adminTab];
   return (
@@ -195,11 +200,11 @@ export function AdminScreen() {
           { key: 'people', label: '参加者一覧' },
           { key: 'missions', label: 'ミッション' },
           { key: 'events', label: 'イベント' },
-          { key: 'thanks', label: waiting > 0 ? 'お礼の承認（' + waiting + '）' : 'お礼の承認' },
+          { key: 'thanks', label: !supabase && waiting > 0 ? 'お礼の承認（' + waiting + '）' : 'お礼の承認' },
           { key: 'codes', label: 'コードとお知らせ' },
         ]}
       />
-        <span className="demo-chip">{d.live ? '概要と参加者一覧は本物の数です。ミッション、イベント、お礼の承認、コードはまだ仮です' : 'デモ：数字と人はすべて仮です（' + A.summary.week + '）'}</span>
+        <span className="demo-chip">{d.live ? 'ミッション、イベント、コードはまだ仮です。お知らせとお礼の承認は保存されます' : 'デモ：数字と人はすべて仮です（' + A.summary.week + '）'}</span>
       </div>
       {st.adminTab === 'people' && st.memberId ? <MemberPage d={d} /> : <Pane d={d} />}
     </div>

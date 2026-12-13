@@ -79,6 +79,8 @@ export type SortKey = 'recommend' | 'pt' | 'popular' | 'new';
 export type Span = 'month' | 'all';
 
 export interface HistoryItem { t: string; title: string; pt: string }
+export interface Notice { id: number; title: string; body: string; createdAt: string }
+export interface HelpNotification { id: string; thanks: string; points: number; approvedAt: string }
 
 export interface AppState {
   connected: boolean;
@@ -136,6 +138,11 @@ export interface AppState {
   issued: string;
   readAll: boolean;
   extraNotice: boolean;
+  notices: Notice[];
+  noticesStatus: 'loading' | 'ready' | 'error';
+  noticePending: boolean;
+  helpNotifications: HelpNotification[];
+  helpNotificationsStatus: 'loading' | 'ready' | 'error';
   /** 管理画面で書きかえる通知文（デモ。保存しない） */
   thanksText: string;
   noticeTitle: string;

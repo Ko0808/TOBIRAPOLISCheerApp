@@ -6,10 +6,13 @@ import { Bar } from '../components/parts';
 import { MissionReport } from './MissionReport';
 import { EVENT_CODE_MISSION_ID } from '../logic/missions';
 import { Timeline } from '../components/Timeline';
+import { supabase } from '../supabase/client';
+import { HelpRequest } from '../components/HelpRequest';
 
 export function MissionDetail({ m }: { m: MissionView }) {
   const { act, st, wide } = useApp();
   const available = !st.connected || m.id === EVENT_CODE_MISSION_ID;
+  const help = !!supabase && m.id === 'm_help';
   return (
     <section aria-label="ミッションの詳細" className="detail">
       <div className="row g8">
@@ -21,19 +24,20 @@ export function MissionDetail({ m }: { m: MissionView }) {
         )}
       </div>
       <h2 style={{ fontSize: 'var(--fs-2xl)', lineHeight: 1.5, fontWeight: 700, letterSpacing: '0.04em' }}>{m.title}</h2>
-      <p className="t-md t-sub">{m.desc}</p>
+      <p className="t-md t-sub">{help ? '手伝った内容を申請すると、運営が確認してポイントとお礼を届けます。' : m.desc}</p>
       <div className="stack g6">
         <div className="spread t-md"><span>進み具合</span><span className="t-bold">{m.progText}</span></div>
         <Bar w={m.progW} />
       </div>
       <dl className="dl">
-        <dt>もらえる{POINT_NAME}</dt><dd className="t-bold t-point">{m.ptShow}</dd>
+        <dt>もらえる{POINT_NAME}</dt><dd className="t-bold t-point">{help ? '運営が確認して決定' : m.ptShow}</dd>
         <dt>確かめ方</dt><dd>{m.how}</dd>
-        <dt>回数</dt><dd>{m.limitText}</dd>
+        <dt>回数</dt><dd>{help ? '依頼ごとに申請' : m.limitText}</dd>
         <dt>みんなの達成</dt><dd>{m.nText}</dd>
       </dl>
       {m.needLogin && available && <div className="dashed">ゲストでも見られます。チャレンジするとログイン画面に進みます。</div>}
-      {!available && <div className="dashed">このミッションは準備中です。</div>}
+      {!available && !help && <div className="dashed">このミッションは準備中です。</div>}
+      {help && <HelpRequest />}
       {m.needX && available && (
         <div className="stack g8" style={{ border: '1.5px solid var(--c-accent)', borderRadius: 12, padding: '10px 14px' }}>
           <span className="t-md">Xのミッションは、Xの連携が必要です。</span>

@@ -20,7 +20,9 @@ export function initialState(connected = false): AppState {
     dark: false, notify: true, confirmOn: true, startMin: false, seen: {}, drawer: false, day: 0,
     confirmId: null, skipCheck: false, delOpen: false, tut: -1, survey: false, genres: {}, wheres: {}, approved: {}, issued: '',
     readAll: false, extraNotice: false,
-    thanksText: mockAdmin.thanksTemplate, noticeTitle: mockNotices.extra.title, noticeBody: mockNotices.extra.body,
+    notices: [], noticesStatus: connected ? 'loading' : 'ready', noticePending: false,
+    helpNotifications: [], helpNotificationsStatus: 'ready',
+    thanksText: mockAdmin.thanksTemplate, noticeTitle: connected ? '' : mockNotices.extra.title, noticeBody: connected ? '' : mockNotices.extra.body,
     history: connected ? [] : mockUser.history.map((h) => ({ ...h })),
     sideMin: readSideMin(), adminTab: 'overview', pFilter: 'all', pQuery: '', memberId: null, rev: 0,
   };

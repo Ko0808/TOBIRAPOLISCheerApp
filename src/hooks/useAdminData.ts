@@ -1,4 +1,4 @@
-// 管理画面に出す数。Supabase の関数から取れればそれを、取れなければ仮のデータ（mock_admin）を返す。
+// 管理画面に出す数。接続時は実データを取得し、失敗したときはエラーを表示する。
 import { useEffect, useState } from 'react';
 import { mockAdmin } from '../data';
 import { adminApi } from '../supabase/admin';
@@ -9,6 +9,7 @@ import { sample } from '../logic/daily-sample';
 export const DAILY_SPAN = 180;
 
 export interface AdminView {
+  status: 'demo' | 'loading' | 'ready' | 'error';
   live: boolean;
   summary: { opened: number; anon: number; google: number; achievements: number; thanks: number | null };
   entries: { ref: string; label: string; opened: number; google: number }[];
@@ -26,11 +27,12 @@ const SAMPLE = sample(DAILY_SPAN, { ...mockAdmin.summary, entries: mockAdmin.ent
 
 function mockView(): AdminView {
   const A = mockAdmin;
-  return { live: false, summary: { ...A.summary }, entries: A.entries, depth: A.depth, participants: A.participants, daily: SAMPLE.daily, people: SAMPLE.people };
+  return { status: 'demo', live: false, summary: { ...A.summary }, entries: A.entries, depth: A.depth, participants: A.participants, daily: SAMPLE.daily, people: SAMPLE.people };
 }
 
 function liveView(s: AdminStats, ps: Participant[], daily: DailyRow[]): AdminView {
   return {
+    status: 'ready',
     live: true,
     daily,
     people: ps.map((p) => ({ id: p.id, ref: p.ref, google: p.google, depth: p.ach > 0 ? 1 : 0, age: null, first: p.first, ach: p.ach })),
@@ -52,14 +54,14 @@ function liveView(s: AdminStats, ps: Participant[], daily: DailyRow[]): AdminVie
 
 /** 管理者のときだけ本物を取りに行く */
 export function useAdminData(admin: boolean): AdminView {
-  const [view, setView] = useState<AdminView>(mockView);
+  const [view, setView] = useState<AdminView>(() => ({ ...mockView(), status: adminApi ? 'loading' : 'demo' }));
   useEffect(() => {
     if (!admin || !adminApi) return;
     let alive = true;
     const api = adminApi;
     void Promise.all([api.stats(), api.participants(), api.daily(DAILY_SPAN)]).then(([s, ps, dl]) => {
-      if (alive && s && ps && dl) setView(liveView(s, ps, dl));
-    });
+      if (alive) setView(s && ps && dl ? liveView(s, ps, dl) : { ...mockView(), status: 'error' });
+    }).catch(() => { if (alive) setView({ ...mockView(), status: 'error' }); });
     return () => { alive = false; };
   }, [admin]);
   return view;

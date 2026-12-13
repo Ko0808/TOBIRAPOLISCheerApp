@@ -44,6 +44,27 @@ function historyItem(award: PointAward) {
 export function createActions(get: Get, set: Set, isWide: () => boolean, backend: Backend | null = null) {
   let pointsRequest = 0;
 
+  async function refreshNotices() {
+    if (!supabase) return;
+    const { data, error } = await supabase.from('notices').select('id,title,body,created_at').order('created_at', { ascending: false }).order('id', { ascending: false }).limit(100);
+    if (error || !data) { set({ noticesStatus: 'error' }); return; }
+    set({ notices: data.map((n) => ({ id: n.id, title: n.title, body: n.body, createdAt: n.created_at })), noticesStatus: 'ready' });
+  }
+
+  async function postNotice() {
+    if (!supabase) { set({ extraNotice: true, readAll: false, toast: 'お知らせを出しました（デモ）' }); return; }
+    const { noticeTitle, noticeBody, noticePending } = get();
+    if (!noticeTitle.trim() || noticePending) return;
+    set({ noticePending: true });
+    try {
+      const { error } = await supabase.rpc('admin_publish_notice', { p_title: noticeTitle.trim(), p_body: noticeBody });
+      if (error) throw error;
+      set({ readAll: false, toast: 'お知らせを公開しました' });
+      await refreshNotices().catch(() => set({ noticesStatus: 'error' }));
+    } catch { set({ toast: 'お知らせを公開できませんでした。もう一度お試しください。' }); }
+    finally { set({ noticePending: false }); }
+  }
+
   async function refreshPoints() {
     const { accountId, logged } = get();
     if (!backend || !accountId || !logged) return;
@@ -233,6 +254,7 @@ export function createActions(get: Get, set: Set, isWide: () => boolean, backend
     login: (via: LoginVia, admin = false) => { if (!backend) login(via, admin); },
     syncAccount,
     refreshPoints,
+    refreshNotices,
     navPick: (k: NavKey) => set({ view: k, toast: '', drawer: false, sel: k === 'missions' ? null : get().sel }),
     goLogin: () => set({ view: 'login', after: get().view === 'login' ? 'home' : get().view, pendingId: null, drawer: false }),
     loginBack: () => { const a = get().after; set({ view: a && a !== 'login' ? a : 'home', pendingId: null }); },
@@ -286,7 +308,7 @@ export function createActions(get: Get, set: Set, isWide: () => boolean, backend
       set({ sideMin: v });
     },
     issueCode: () => set({ issued: 'TOBIRA-' + (1000 + Math.floor(Math.random() * 9000)) }),
-    postNotice: () => set({ extraNotice: true, readAll: false, toast: 'お知らせを出しました' }),
+    postNotice,
   };
 }
 

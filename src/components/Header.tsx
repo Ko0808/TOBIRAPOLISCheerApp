@@ -7,10 +7,11 @@ import { Icon } from './Icon';
 import { Bar } from './parts';
 import { useShownPoints } from '../hooks/useShownPoints';
 import { rewardLines } from '../logic/ranking';
+import { supabase } from '../supabase/client';
 
 export function Header() {
   const { st, act, wide, start } = useApp();
-  const unread = st.readAll ? 0 : mockNotices.notices.length + (st.extraNotice ? 1 : 0);
+  const unread = st.readAll ? 0 : supabase ? st.notices.length + st.helpNotifications.length : mockNotices.notices.length + (st.extraNotice ? 1 : 0);
   const showStart = st.logged && !st.connected && !start.clear && ['home', 'missions', 'detail', 'ranking', 'mypage', 'events'].includes(st.view);
   const shownPt = useShownPoints(st.pt);
   const shown = rewardLines(shownPt);   // 子猫がマイページに届いたところで増える

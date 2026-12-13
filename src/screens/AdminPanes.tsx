@@ -16,16 +16,16 @@ import type { HistoryRow } from '../supabase/admin-api';
 const mdOf = (day: string) => Number(day.slice(5, 7)) + '/' + Number(day.slice(8, 10));
 
 /** 参加者の達成の履歴。本物は admin_member_history()、取れないときは見本 */
-function useHistory(id: string, ach: number, live: boolean): { rows: HistoryRow[]; sample: boolean } {
-  const [rows, setRows] = useState<HistoryRow[] | null>(null);
+function useHistory(id: string, ach: number, live: boolean): { rows: HistoryRow[]; sample: boolean; status: 'loading' | 'ready' | 'error' } {
+  const [result, setResult] = useState<{ id: string; rows: HistoryRow[] | null } | null>(null);
   useEffect(() => {
     if (!live || !adminApi) return;
     let alive = true;
-    void adminApi.history(id).then((r) => { if (alive) setRows(r); });
+    void adminApi.history(id).then((r) => { if (alive) setResult({ id, rows: r }); }).catch(() => { if (alive) setResult({ id, rows: null }); });
     return () => { alive = false; };
   }, [id, live]);
-  if (live && rows) return { rows, sample: false };
-  return { rows: sampleHistory(id, ach, mockMissions.filter((m) => m.cat !== 'daily' && m.pt > 0)), sample: true };
+  if (live) return { rows: result?.id === id ? result.rows ?? [] : [], sample: false, status: result?.id !== id ? 'loading' : result.rows ? 'ready' : 'error' };
+  return { rows: sampleHistory(id, ach, mockMissions.filter((m) => m.cat !== 'daily' && m.pt > 0)), sample: true, status: 'ready' };
 }
 
 const KINDS: { key: MissionKind; label: string }[] = [
@@ -268,14 +268,14 @@ function MemberBody({ d, p }: { d: AdminView; p: AdminView['participants'][numbe
       </div>
       <section className="card stack g10 pad-l">
         <h2 className="h-card">{POINT_NAME}の移り変わり<span className="t-sm t-sub" style={{ fontWeight: 400 }}>　達成のたびに増えた合計</span></h2>
-        {H.rows.length > 0
+        {H.status === 'loading' ? <p role="status">履歴を読み込んでいます…</p> : H.status === 'error' ? <p role="alert">履歴を取得できませんでした。ページを再読み込みしてください。</p> : H.rows.length > 0
           ? <LineChart labels={H.rows.map((r) => mdOf(r.at))} fulls={H.rows.map((r) => r.at.replace(/-/g, '/') + '　' + r.title)} series={[{ key: 'pt', name: '合計', color: 'var(--viz-1)', values: cum }]} unit="" label={POINT_NAME + 'の合計'} />
           : <p className="t-md t-sub">まだ達成はありません。</p>}
       </section>
-      <section className="stack g8">
+      {H.status === 'ready' && <section className="stack g8">
         <h2 className="h-card">達成の履歴 {H.rows.length}件<span className="t-sm t-sub" style={{ fontWeight: 400 }}>　見出しを押すと並べかわります</span></h2>
         {H.rows.length > 0 && <SortTable rows={H.rows.map((r, i) => ({ ...r, i }))} cols={histCols} initial={{ key: 'at', desc: true }} caption="達成の履歴" rowKey={(r) => String(r.i)} />}
-      </section>
+      </section>}
       {H.sample && <p className="admin-note">見本：履歴と{POINT_NAME}の移り変わりは、形を見るための見本です。本番ではその人の達成の記録から出します</p>}
       <p className="t-xs t-sub">管理者だけが見られる画面です。本人のマイページを読むだけで、ここからは直せません。</p>
     </div>

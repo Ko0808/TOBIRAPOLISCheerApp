@@ -199,8 +199,8 @@ export function Insights({ d }: { d: AdminView }) {
           </div>
           {split === 'ref'
             ? <PieChart parts={refParts} unit="人" />
-            : <PieChart parts={hasAge ? ageParts : []} unit="人" empty="年齢層はまだ集めていません。マイページか最初の画面で聞く項目を足すと出ます。" />}
-          <p className="t-xs t-sub">{split === 'ref' ? '入口は最初に開いたときの ?ref=（A〜D）です。' : '年齢層は本人が答えたものです（見本）。答えていない人も1つの扇にします。'}</p>
+            : <PieChart parts={hasAge ? ageParts : []} unit="人" empty="年齢層は収集していないため未設定です。" />}
+          <p className="t-xs t-sub">{split === 'ref' ? '入口は最初に開いたときの ?ref=（A〜D）です。' : hasAge ? '年齢層は見本です。' : '年齢層は収集していません。'}</p>
         </section>
         <section className="card stack g10 pad">
           <h2 className="h-card">どこまで関わったか<span className="t-sm t-sub" style={{ fontWeight: 400 }}>　{periodName}に初めて来た{newTotal}人</span></h2>
