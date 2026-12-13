@@ -7,6 +7,7 @@ import { titleList } from '../logic/ranking';
 import { Icon } from '../components/Icon';
 import { KittenYard } from '../components/KittenYard';
 import { myAchievementTotal } from '../logic/timeline';
+import { DisplayNameEditor } from '../components/DisplayNameEditor';
 
 export function Avatar({ big }: { big?: boolean }) {
   const { st } = useApp();
@@ -42,6 +43,7 @@ export function MypageScreen() {
           </div>
           <button type="button" className="btn btn-outline" style={{ padding: '0 14px' }} onClick={() => act.go('account')}>アカウント管理</button>
         </div>
+        <DisplayNameEditor key={st.accountId || 'demo'} />
         <div className={st.connected ? 'stack g8' : 'grid-3'}>
           <div className="card stat" aria-live="polite">
             <span className="t-sm t-sub">{st.connected ? POINT_NAME : '累計'}</span>

@@ -110,7 +110,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (!user || user.is_anonymous) { act.syncAccount(null); return; }
       const pendingId = sessionStorage.getItem('tobira.pendingMission');
       if (pendingId) { act.set({ pendingId, view: 'login' }); sessionStorage.removeItem('tobira.pendingMission'); }
-      act.syncAccount({ id: user.id, name: user.user_metadata.full_name || '応援メンバー', email: user.email || '',
+      const displayName = typeof user.user_metadata.display_name === 'string' ? user.user_metadata.display_name.trim() : '';
+      act.syncAccount({ id: user.id, name: displayName || user.user_metadata.full_name || user.user_metadata.name || '応援メンバー', email: user.email || '',
         verified: true, avatar: user.user_metadata.avatar_url || '', via: 'Google' });
       // 管理者名簿に載っている人だけ「管理」タブを出す（is_admin が無い・失敗したときは出さない）
       const uid = user.id;
