@@ -89,9 +89,8 @@ export function MissionsScreen() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const main = statusFilter === 'done' ? [] : statusFilter === 'started' ? list.main.filter((m) => m.isStarted) : list.main;
   const done = statusFilter === 'all' || statusFilter === 'done' ? list.done : [];
-  const showList = wide || st.view === 'missions';
+  const showList = wide || (st.view === 'missions' && !st.sel);
   const sel = st.sel ? byId[st.sel] : null;
-  const showDetail = wide ? st.view === 'missions' && !!sel : st.view === 'detail';
   const sort = st.sort === 'popular' && !counts.data ? 'recommend' : st.sort;
   const row = (id: string) => ({ onOpen: () => act.openMission(id), onChallenge: () => act.challenge(id) });
 
@@ -130,7 +129,7 @@ export function MissionsScreen() {
         </div>
       )}
       {/* 説明は選んだときだけ右に出す。選んでいないときは場所を取らず、一覧が横いっぱいに広がる */}
-      {showDetail && sel && <MissionDetail m={sel} />}
+      {sel && <MissionDetail m={sel} />}
       {!showList && !sel && <div className="stack g8"><DataStatus status={st.catalogStatus} label="ミッション" retry={act.refreshCatalog} />
         {st.catalogStatus === 'ready' && <p>このミッションは公開を終了しました。</p>}
         <button type="button" className="btn btn-outline" onClick={() => act.navPick('missions')}>ミッション一覧</button>

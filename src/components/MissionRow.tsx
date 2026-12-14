@@ -28,7 +28,9 @@ export function MissionRow({ m, onOpen, onChallenge }: Props) {
           <span className={'t-sm t-bold t-nowrap tone-' + m.statusTone}>{m.statusText}</span>
         </span>
         <span className="push row g6" style={{ flexShrink: 0 }}>
-          {m.showChallenge && <button type="button" className="btn btn-primary mrow-action" onClick={onChallenge} style={{ letterSpacing: '0.04em' }}>チャレンジ</button>}
+          {m.showChallenge && <button type="button" className="btn btn-primary mrow-action" onClick={onChallenge} style={{ letterSpacing: '0.04em' }}>
+            {m.flow === 'help' ? m.challengeLabel : 'チャレンジ'}
+          </button>}
           {m.isStarted && <button type="button" className="btn btn-hi mrow-action" onClick={onOpen} style={{ padding: '0 14px' }}>コードを入れる</button>}
         </span>
       </div>

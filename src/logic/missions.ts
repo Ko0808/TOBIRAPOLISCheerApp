@@ -20,7 +20,7 @@ export function decorate(mission: Mission, st: AppState, achievementCount: numbe
     needLogin: !st.logged,
     isNewShown: mission.publishedAt !== null && Date.now() - mission.publishedAt < NEW_PERIOD_MS && !st.seen[mission.id] && !mission.archived,
     showChallenge,
-    challengeLabel: st.logged ? 'コードを入力する' : 'ログインしてチャレンジ',
+    challengeLabel: help ? 'ログインして申請' : st.logged ? 'コードを入力する' : 'ログインしてチャレンジ',
     statusText: done ? '達成' : help ? (st.logged ? '申請受付中' : 'ログインして申請')
       : started ? 'チャレンジ中' : st.logged ? '未達成' : 'ログインで挑戦',
     statusTone: done ? 'ok' : started ? 'point' : 'sub',

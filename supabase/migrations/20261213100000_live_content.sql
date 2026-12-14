@@ -1,5 +1,105 @@
 begin;
 
+set local lock_timeout = '5s';
+set local statement_timeout = '60s';
+
+-- 適用前に既存オブジェクトとの衝突や想定外の関数定義を確認する。
+do $preflight$
+declare
+  unexpected text;
+  actual_body text;
+begin
+  if to_regclass('public.missions') is null
+     or to_regclass('public.achievements') is null
+     or to_regclass('private.codes') is null
+     or to_regclass('private.code_attempt_limits') is null
+     or to_regprocedure('public.is_admin()') is null then
+    raise exception '必要な既存テーブル・関数がありません。先行マイグレーションを確認してください。';
+  end if;
+
+  select string_agg(column_name, ', ' order by column_name) into unexpected
+  from information_schema.columns
+  where table_schema = 'public' and table_name = 'missions'
+    and column_name in ('category', 'kind', 'description', 'instructions', 'published_at', 'archived_at');
+  if unexpected is not null then
+    raise exception 'missions に追加予定の列が既にあります: %', unexpected;
+  end if;
+
+  if to_regclass('public.events') is not null
+     or to_regclass('public.site_settings') is not null
+     or to_regclass('public.title_rules') is not null then
+    raise exception '追加予定のテーブルが既にあります。適用状況を確認してください。';
+  end if;
+
+  select string_agg(distinct p.proname, ', ' order by p.proname) into unexpected
+  from pg_catalog.pg_proc p join pg_catalog.pg_namespace n on n.oid = p.pronamespace
+  where n.nspname = 'public'
+    and p.proname in ('mission_catalog', 'admin_add_mission', 'admin_archive_mission',
+      'admin_feature_mission', 'admin_issue_code', 'admin_add_event', 'admin_remove_event',
+      'mission_totals', 'member_ranking');
+  if unexpected is not null then
+    raise exception '追加予定の関数が既にあります: %', unexpected;
+  end if;
+
+  if exists (select 1 from public.missions where id = 'm_help') then
+    raise exception 'm_help が既に存在します。上書きせず停止しました。';
+  end if;
+
+  select p.prosrc into actual_body from pg_catalog.pg_proc p
+  join pg_catalog.pg_language l on l.oid = p.prolang
+  where p.oid = to_regprocedure('public.submit_code(text,text)')
+    and p.prosecdef and l.lanname = 'plpgsql'
+    and p.proconfig @> array['search_path=""'];
+  if actual_body is null or btrim(replace(actual_body, chr(13), '')) <> btrim(replace($expected$
+declare
+  v_user uuid := auth.uid();
+  v_award public.achievements%rowtype;
+  v_created boolean;
+  v_balance bigint;
+  v_attempts integer;
+  v_now timestamptz := clock_timestamp();
+begin
+  if v_user is null or not exists (
+    select 1 from auth.users u where u.id = v_user and u.is_anonymous = false
+      and exists (select 1 from auth.identities i where i.user_id = u.id and i.provider = 'google')
+  ) then
+    raise exception 'sign_in_required';
+  end if;
+  -- The upsert locks this user's row, including concurrent requests.
+  -- Return errors as data so the attempt counter is committed.
+  insert into private.code_attempt_limits as limits (user_id, window_started_at, attempts)
+    values (v_user, v_now, 1)
+  on conflict (user_id) do update set
+    window_started_at = case when limits.window_started_at <= v_now - interval '15 minutes'
+      then v_now else limits.window_started_at end,
+    attempts = case when limits.window_started_at <= v_now - interval '15 minutes'
+      then 1 else least(limits.attempts + 1, 11) end
+  returning attempts into v_attempts;
+  if v_attempts > 10 then
+    return jsonb_build_object('error', 'too_many_attempts');
+  end if;
+  if p_code is null or length(trim(p_code)) = 0 or length(p_code) > 80 or not exists (
+    select 1 from private.codes c
+    where c.code = upper(trim(p_code)) and c.mission_id = p_mission_id and c.valid_until > v_now
+  ) then
+    return jsonb_build_object('error', 'invalid_event_code');
+  end if;
+  insert into public.achievements(user_id, mission_id, pt)
+    select v_user, m.id, m.pt from public.missions m where m.id = p_mission_id
+    on conflict (user_id, mission_id) do nothing returning * into v_award;
+  v_created := found;
+  if not v_created then
+    select * into v_award from public.achievements where user_id = v_user and mission_id = p_mission_id;
+  end if;
+  select coalesce(sum(pt), 0) into v_balance from public.achievements where user_id = v_user;
+  return jsonb_build_object('awarded_now', v_created, 'points', v_award.pt, 'balance', v_balance, 'awarded_at', v_award.achieved_at);
+end;
+$expected$, chr(13), '')) then
+    raise exception 'submit_code の定義が想定と異なります。上書きせず停止しました。';
+  end if;
+end;
+$preflight$;
+
 alter table public.missions
   add column category text not null default 'make' check (category in ('start', 'join', 'voice', 'make', 'buy', 'daily')),
   add column kind text check (kind in ('code', 'approve')),
@@ -19,9 +119,7 @@ where id in ('j_ev', 'j_live', 'j_moku', 'v_q');
 insert into public.missions(id, title, pt, kind, description, instructions, published_at)
 values ('m_help', '手伝った内容を申請する', 1, 'approve',
         '手伝った内容を申請すると、運営が確認してポイントとお礼を届けます。',
-        '運営が確認して承認', '-infinity')
-on conflict (id) do update set category = 'make', kind = excluded.kind, description = excluded.description,
-  instructions = excluded.instructions, published_at = excluded.published_at;
+        '運営が確認して承認', '-infinity');
 
 create table public.events (
   id uuid primary key default gen_random_uuid(),
@@ -110,7 +208,7 @@ begin
     perform 1 from public.missions where id = p_id and published_at is not null and archived_at is null for share;
     if not found then raise exception 'mission_not_found'; end if;
   end if;
-  update public.site_settings set featured_mission_id = p_id;
+  update public.site_settings set featured_mission_id = p_id where singleton = true;
 end;
 $$;
 

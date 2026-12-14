@@ -36,6 +36,21 @@ test('全マイグレーションを適用し、公開データ・管理操作�
         await db.query('insert into private.admins(user_id) values ($1)', [admin]);
         await db.query("insert into public.achievements(user_id, mission_id, pt, achieved_at) values ($1, 'j_ev', 400, now() - interval '2 months')", [member]);
         await db.exec("insert into private.codes values ('EXISTING', 'j_live', now() + interval '1 day')");
+        const migration = await readFile(new URL(file, folder), 'utf8');
+        const previousFunction = (await db.query("select pg_get_functiondef('public.submit_code(text,text)'::regprocedure) as definition")).rows[0].definition;
+        for (const [setup, cleanup, expected] of [
+          ["insert into public.missions(id,title,pt) values ('m_help','既存',5)", "delete from public.missions where id = 'm_help'", /m_help が既に存在/],
+          ['create table public.events(id integer)', 'drop table public.events', /追加予定のテーブルが既にあります/],
+          ["alter function public.submit_code(text,text) set search_path = 'public'", previousFunction, /submit_code の定義が想定と異なります/],
+        ]) {
+          await db.exec(setup);
+          await assert.rejects(db.exec(migration), expected);
+          await db.exec('rollback');
+          assert.equal((await db.query("select count(*)::int as n from information_schema.columns where table_schema='public' and table_name='missions' and column_name='category'")).rows[0].n, 0);
+          assert.equal((await db.query('select count(*)::int as n from public.achievements')).rows[0].n, 1);
+          assert.equal((await db.query('select count(*)::int as n from private.codes')).rows[0].n, 1);
+          await db.exec(cleanup);
+        }
       }
       await db.exec(await readFile(new URL(file, folder), 'utf8'));
     }

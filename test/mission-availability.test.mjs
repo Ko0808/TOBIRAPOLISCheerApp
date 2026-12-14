@@ -23,8 +23,9 @@ const { connect } = await vite.ssrLoadModule('/src/supabase/client.ts');
 const { app } = await vite.ssrLoadModule('/src/state/AppContext.tsx');
 const { initialState } = await vite.ssrLoadModule('/src/state/initialState.ts');
 const { createActions } = await vite.ssrLoadModule('/src/state/actions.ts');
-const { decorate } = await vite.ssrLoadModule('/src/logic/missions.ts');
+const { decorate, listMissions } = await vite.ssrLoadModule('/src/logic/missions.ts');
 const { MissionDetail } = await vite.ssrLoadModule('/src/screens/MissionDetail.tsx');
+const { MissionsScreen } = await vite.ssrLoadModule('/src/screens/MissionsScreen.tsx');
 const { MissionRow } = await vite.ssrLoadModule('/src/components/MissionRow.tsx');
 
 const catalog = ['j_ev', 'j_live', 'j_moku', 'v_q', 'm_help'].map((id, order) => ({
@@ -37,6 +38,7 @@ function setup(logged = true) {
   const st = { ...initialState(), catalog, catalogStatus: 'ready', pointsStatus: 'ready', logged, accountId: logged ? 'test-user' : null };
   const claims = [];
   const backend = {
+    async getPoints() { return { awards: [], balance: 0 }; },
     async claimCode(uid, id, code) {
       claims.push({ uid, id, code });
       return { awardedNow: true, balance: 100, points: 100, awardedAt: 0 };
@@ -88,9 +90,30 @@ test('手伝い申請とゲストのログイン導線を維持する', () => {
   assert.match(detail, /手伝いを申請する/);
   assert.doesNotMatch(detail, /コードを入力する/);
   const { act, st, render } = setup(false);
-  assert.match(render('m_help').detail, /ログインして申請/);
+  assert.equal(render('m_help').detail.match(/ログインして申請/g)?.length, 1);
+  assert.doesNotMatch(render('m_help').detail, /ログインしてチャレンジ/);
   assert.match(render('v_q').detail, /ログインしてチャレンジ/);
-  act.challenge('v_q');
+  act.challenge('m_help');
   assert.equal(st.view, 'login');
-  assert.equal(st.pendingId, 'v_q');
+  assert.equal(st.pendingId, 'm_help');
+  act.syncAccount({ id: 'test-user', verified: true, name: '利用者', email: '', avatar: '' });
+  assert.equal(st.view, 'missions');
+  assert.equal(st.sel, 'm_help');
+  assert.match(render('m_help').detail, /手伝いを申請する/);
+});
+
+test('詳細を開いた後に画面の幅を変えても入力中のフォームが残る', () => {
+  const { st, act } = setup();
+  act.challenge('v_q');
+  st.code = 'INPUT';
+  const missions = catalog.map((mission) => decorate(mission, st));
+  Object.assign(app, { missions, list: listMissions(missions, st), counts: {},
+    byId: Object.fromEntries(missions.map((mission) => [mission.id, mission])) });
+  for (const [view, wide] of [['missions', false], ['detail', true]]) {
+    st.view = view;
+    app.wide = wide;
+    assert.match(renderToStaticMarkup(createElement(MissionsScreen)), /id="report-code"[^>]+value="INPUT"/);
+  }
+  act.goBack();
+  assert.equal(st.sel, null);
 });

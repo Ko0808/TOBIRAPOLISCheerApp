@@ -29,7 +29,7 @@ export function MissionDetail({ m }: { m: MissionView }) {
         <dt>確かめ方</dt><dd>{m.how}</dd>
         <dt>回数</dt><dd>{help ? '依頼ごとに申請' : '1回'}</dd>
       </dl>
-      {m.needLogin && m.showChallenge && <div className="dashed">ゲストでも見られます。チャレンジするとログイン画面に進みます。</div>}
+      {!help && m.needLogin && m.showChallenge && <div className="dashed">ゲストでも見られます。チャレンジするとログイン画面に進みます。</div>}
       {help && <HelpRequest />}
       {m.showChallenge && (
         <button type="button" className="btn btn-lg btn-primary" style={{ letterSpacing: '0.06em' }} onClick={() => act.challenge(m.id)}>{m.challengeLabel}</button>

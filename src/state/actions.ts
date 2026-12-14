@@ -131,9 +131,9 @@ export function createActions(get: Get, set: Set, isWide: () => boolean, backend
   function openMission(id: string) {
     const st = get();
     const seen = { ...st.seen, [id]: true };
-    const patch = { sel: id, seen, drawer: false, ...(st.sel !== id ? { codeError: '', code: '' } : {}) };
-    if (isWide()) set({ ...patch, view: 'missions' });
-    else set({ ...patch, view: 'detail', back: st.view === 'detail' ? st.back : st.view });
+    const back = st.view === 'detail' ? st.back : st.view;
+    set({ view: isWide() ? 'missions' : 'detail', back, sel: id, seen, drawer: false,
+      ...(st.sel !== id ? { codeError: '', code: '' } : {}) });
   }
 
   function challenge(id: string) {
@@ -177,8 +177,11 @@ export function createActions(get: Get, set: Set, isWide: () => boolean, backend
     });
     if (account.verified && (changed || !st.logged)) {
       if (st.view === 'login') {
-        if (st.pendingId) { set({ view: 'missions', pendingId: null }); openMission(st.pendingId); }
-        else go(st.after === 'login' ? 'home' : st.after);
+        const pendingMission = st.pendingId;
+        if (pendingMission) {
+          set({ view: 'missions', pendingId: null });
+          openMission(pendingMission);
+        } else go(st.after === 'login' ? 'home' : st.after);
       }
       void refreshPoints();
     }
@@ -205,8 +208,8 @@ export function createActions(get: Get, set: Set, isWide: () => boolean, backend
     toggleDrawer: () => set({ drawer: !get().drawer }),
     closeDrawer: () => set({ drawer: false }),
     goNotices: () => set({ view: 'notices', drawer: false }),
-    goBack: () => set({ view: get().back || 'missions' }),
-    closeDetail: () => set({ sel: null }),
+    goBack: () => set({ view: get().back || 'missions', sel: null }),
+    closeDetail: () => set({ view: 'missions', sel: null }),
     setDark: (dark: boolean) => {
       try { localStorage.setItem('tobira.dark', dark ? '1' : '0'); } catch { /* 設定はこの画面内で反映する */ }
       set({ dark });

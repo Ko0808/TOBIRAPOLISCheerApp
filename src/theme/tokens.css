@@ -7,6 +7,8 @@
   /* 色（Journal） */
   --c-bg: #fbeed0;
   --c-surface: #fdfaf2;
+  --c-calendar-surface: #fff;
+  --c-admin-bg: #fff;
   --c-text: #1f2937;
   --c-sub: #4b5563;
   --c-line: #e6d4a8;
@@ -97,6 +99,8 @@
 :root[data-theme='dark'] {
   --c-bg: #231c15;
   --c-surface: #2d241b;
+  --c-calendar-surface: var(--c-surface);
+  --c-admin-bg: var(--c-bg);
   --c-text: #f5ead2;
   --c-sub: #cdbfa5;
   --c-line: #4a3b2b;
