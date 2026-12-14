@@ -22,3 +22,10 @@ export function normTime(v: string): string | null {
   if (h > 23 || mi > 59) return null;
   return String(h).padStart(2, '0') + ':' + String(mi).padStart(2, '0');
 }
+
+/** 手で打ったイベントのコードをそろえる。全角や小文字も受け付け、空なら ''（自動で作る）。使えない形なら null */
+export function normCode(v: string): string | null {
+  const s = half(v).trim().toUpperCase();
+  if (s === '') return '';
+  return /^[A-Z0-9-]{4,40}$/.test(s) ? s : null;
+}

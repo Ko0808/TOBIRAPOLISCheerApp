@@ -84,3 +84,19 @@ export async function changeContent<T = void>(operation: string, args: Record<st
   if (error) throw error;
   return data as T;
 }
+
+/** ミッションのコードを出す。code が空なら自動で作り、打ったコードがあればそれを使う（admin_issue_code の3つの引数の版） */
+export async function issueMissionCode(missionId: string, until: Date, code: string): Promise<string> {
+  if (!code) return changeContent<string>('admin_issue_code', { p_mission_id: missionId, p_valid_until: until.toISOString() });
+  const hours = Math.min(720, Math.max(1, Math.ceil((until.getTime() - Date.now()) / 3600000)));
+  await changeContent('admin_issue_code', { p_mission_id: missionId, p_code: code, p_hours: hours });
+  return code;
+}
+
+/** コードを出せなかったときの文。打ったコードがほかのミッションで使われているときは、そう伝える */
+export function codeErrorText(e: unknown): string {
+  const msg = String((e as { message?: string })?.message ?? e);
+  if (msg.includes('code_in_use')) return 'このコードはほかのミッションで使われています。別のコードにしてください。';
+  if (msg.includes('invalid_code')) return 'コードは半角の英数字とハイフンで、4〜40字にしてください。';
+  return 'コードを発行できませんでした。';
+}

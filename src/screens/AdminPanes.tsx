@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../state/AppContext';
-import { changeContent } from '../supabase/content';
+import { changeContent, issueMissionCode, codeErrorText } from '../supabase/content';
 import { useCalendar } from '../hooks/useCalendar';
 import { eventTime } from '../logic/calendar';
 import { EventCalendar } from '../components/EventCalendar';
@@ -13,7 +13,7 @@ import { BackButton } from '../components/parts';
 import { LineChart, SortTable, type Col } from '../components/Charts';
 import { adminApi } from '../supabase/admin';
 import type { HistoryRow } from '../supabase/admin-api';
-import { half, normTime } from '../logic/admin-input';
+import { half, normCode, normTime } from '../logic/admin-input';
 
 const mdOf = (day: string) => Number(day.slice(5, 7)) + '/' + Number(day.slice(8, 10));
 
@@ -60,20 +60,26 @@ function MissionActions({ title, onRemove }: { title: string; onRemove: () => vo
 
 function CodeIssuer({ m }: { m: Mission }) {
   const [hours, setHours] = useState(24);
+  const [typed, setTyped] = useState('');
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const want = normCode(typed);
   async function issue() {
+    if (want === null) return;
     setBusy(true); setError(''); setCode('');
     try {
-      const until = new Date(Date.now() + hours * 3600000).toISOString();
-      setCode(await changeContent<string>('admin_issue_code', { p_mission_id: m.id, p_valid_until: until }));
-    } catch { setError('コードを発行できませんでした。'); }
+      setCode(await issueMissionCode(m.id, new Date(Date.now() + hours * 3600000), want));
+      setTyped('');
+    } catch (e) { setError(codeErrorText(e)); }
     finally { setBusy(false); }
   }
-  return <div className="code-issuer row g8">
+  return <div className="code-issuer row g8" style={{ flexWrap: 'wrap' }}>
+    <label className="t-sm">コード<input className="input" style={{ width: 170, minHeight: 36 }} value={typed} placeholder="空なら自動で作る" maxLength={40} aria-invalid={want === null}
+      onChange={(e) => { setTyped(e.target.value); setCode(''); }} /></label>
     <label className="t-sm">使える時間<select className="select" value={hours} onChange={(e) => setHours(Number(e.target.value))}><option value={3}>3時間</option><option value={24}>24時間</option><option value={168}>7日</option></select></label>
-    <button type="button" className="btn btn-outline" disabled={busy} onClick={() => void issue()}>コードを出す</button>
+    <button type="button" className="btn btn-outline" disabled={busy || want === null} onClick={() => void issue()}>コードを出す</button>
+    {want === null && <span className="t-xs ev-time-err" role="alert">半角の英数字とハイフンで4〜40字</span>}
     {code && <output aria-live="polite">{code}</output>}{error && <span role="alert">{error}</span>}
   </div>;
 }
