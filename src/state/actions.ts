@@ -90,7 +90,8 @@ export function createActions(get: Get, set: Set, isWide: () => boolean, backend
     if (flow !== 'link' && !code.trim()) return;   // リンクを開くときだけ、入力が無くてよい
     set({ codePending: true, codeError: '' });
     try {
-      const result = flow === 'code' ? await backend.claimCode(accountId, id, code) : await backend.claimMission(id, flow === 'link' ? '' : code);
+      // コードは全角で打っても通るように半角にそろえる（管理画面のコード欄と同じ）
+      const result = flow === 'code' ? await backend.claimCode(accountId, id, code.normalize('NFKC')) : await backend.claimMission(id, flow === 'link' ? '' : code);
       const st = get();
       if (st.accountId !== accountId || !st.logged) return;
       // 初回取得中や別端末での達成後は、この1件だけでは称号の判定に必要な履歴が揃わない。

@@ -148,7 +148,10 @@ export function MissionsAdmin() {
   }
   const add = () => {
     if (!ok) return;
-    void save('admin_add_mission', { p_title: title, p_category: cat, p_points: ptNum, p_description: desc, p_kind: kind, p_link: kind === 'link' ? link.trim() : null }, () => {
+    // コードは今までの4つの引数の版を呼ぶ（新しいSQLより先に画面が公開されても、コードのミッションは足せるように）
+    const fields = kind === 'code' ? { p_title: title, p_category: cat, p_points: ptNum, p_description: desc }
+      : { p_title: title, p_category: cat, p_points: ptNum, p_description: desc, p_kind: kind, p_link: kind === 'link' ? link.trim() : null };
+    void save('admin_add_mission', fields, () => {
       setTitle(''); setPt(''); setDesc(''); setLink(''); setKind('code'); setOpen(false);
     });
   };

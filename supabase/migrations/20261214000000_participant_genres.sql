@@ -2,6 +2,7 @@
 -- 管理画面の流れの図で「達成まで」の先をジャンル（参加する、作る・手伝う など）に分け、参加者一覧にも出すため。
 -- 記録の表は変えない。admin_participants の返す列に cats（{"join": 2, "make": 1} の形）を足すだけ。
 -- 返す列が増えるので作り直す（20261213070000_admin_review.sql の版に cats を足したもの）
+begin;
 drop function if exists public.admin_participants();
 create function public.admin_participants()
 returns table (id uuid, name text, google boolean, ref text, ach bigint, pt bigint, first_opened timestamptz, last_opened timestamptz, visit_days bigint, cats jsonb)
@@ -28,3 +29,5 @@ end;
 $$;
 revoke all on function public.admin_participants() from public, anon;
 grant execute on function public.admin_participants() to authenticated;
+
+commit;

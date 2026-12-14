@@ -43,6 +43,10 @@ export function Codes() {
         return;
       }
       if (want === null) return;
+      if (want && value.getTime() - Date.now() > 720 * 3600000) {   // 手で決めたコードは admin_issue_code の3引数版で、期限は時間単位・最長30日
+        setError('自分で決めたコードの有効期限は、30日以内にしてください。');
+        return;
+      }
       setIssued(await issueMissionCode(mission, value, want));
       setTyped('');
     } catch (e) {
@@ -64,7 +68,7 @@ export function Codes() {
       <label className="stack g4">有効期限（日本時間）
         <input className="input" type="datetime-local" value={expiry} disabled={busy} onChange={(event) => { setExpiry(event.target.value); setIssued(''); }} />
       </label>
-      <label className="stack g4">コード（空なら自動で作ります）
+      <label className="stack g4">コード（空なら自動で作ります。自分で決めたコードの期限は1時間単位で、30日まで）
         <input className="input" value={typed} disabled={busy} maxLength={40} placeholder="例　TOBIRA-1220" aria-invalid={want === null} onChange={(event) => { setTyped(event.target.value); setIssued(''); }} />
         {want === null && <span className="t-xs ev-time-err" role="alert">半角の英数字とハイフンで、4〜40字にしてください</span>}
       </label>

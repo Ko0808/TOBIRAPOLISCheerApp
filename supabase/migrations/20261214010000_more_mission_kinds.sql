@@ -4,6 +4,7 @@
 --   form : ご意見箱。1〜1000字の文を送ったら記録する
 -- 記録は今の achievements に1人1回で入る（コードと同じ）。貼った URL とご意見の文は private.mission_submissions に残し、管理者だけが読める。
 -- 今ある submit_code・手伝いの承認・コードの表には手を入れない。
+begin;
 
 -- 1. ミッションの種類と、link のときに開く先
 alter table public.missions drop constraint if exists missions_kind_check;
@@ -132,3 +133,5 @@ end;
 $$;
 revoke all on function public.admin_add_mission(text, text, integer, text, text, text), public.admin_submissions() from public, anon;
 grant execute on function public.admin_add_mission(text, text, integer, text, text, text), public.admin_submissions() to authenticated;
+
+commit;
