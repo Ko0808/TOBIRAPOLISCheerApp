@@ -1,15 +1,14 @@
 // React での状態の置き場。中身の計算は logic/ と state/actions.ts にあり、ここはつなぐだけ。
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { AppState, MissionView } from '../types';
-import { mockMissions } from '../data';
-import { decorate, listMissions, startProgress } from '../logic/missions';
-import { rewardLines } from '../logic/ranking';
+import { readTitles } from '../supabase/content';
+import { useLiveData } from '../hooks/useLiveData';
+import { useAchievementCounts } from '../hooks/useAchievementCounts';
+import { decorate, listMissions } from '../logic/missions';
+import { rewardLines, titleList } from '../logic/ranking';
 import { isWideNow, useIsWide } from '../hooks/useIsWide';
 import { createActions, type Actions } from './actions';
 import { initialState } from './initialState';
-import { getIdTokenResult, onIdTokenChanged, signOut } from 'firebase/auth';
-import { firebaseAuth } from '../firebase/client';
-import { createPointsApi } from '../firebase/points-api';
 import { oauthCallbackError, supabase } from '../supabase/client';
 import { createSupabasePointsApi } from '../supabase/points-api';
 import { adminApi } from '../supabase/admin';
@@ -22,15 +21,17 @@ interface AppCtx {
   missions: MissionView[];
   byId: Record<string, MissionView>;
   list: ReturnType<typeof listMissions>;
-  start: ReturnType<typeof startProgress>;
+  counts: ReturnType<typeof useAchievementCounts>;
+  titles: ReturnType<typeof titleList>;
+  titlesStatus: 'loading' | 'ready' | 'error';
+  reloadTitles: () => void;
   reward: ReturnType<typeof rewardLines>;
   oauthError: string | null;
   clearOauthError: () => void;
 }
 
 const Ctx = createContext<AppCtx | null>(null);
-const auth = supabase ? null : firebaseAuth;
-const backend = supabase ? createSupabasePointsApi(supabase) : auth && { ...createPointsApi(auth), signOut: () => signOut(auth) };
+const backend = supabase ? createSupabasePointsApi(supabase) : null;
 let startSession: Promise<void> | null = null;
 
 function startSupabaseSession() {
@@ -60,11 +61,10 @@ function startSupabaseSession() {
 export function AppProvider({ children }: { children: ReactNode }) {
   // 操作は「最新の状態」を読む。書いた直後に読む操作もあるので、box の中身も同時に進める。
   const [box] = useState(() => {
-    const state = initialState(!!backend);
+    const state = initialState();
     if (supabase && oauthCallbackError) {
       state.view = 'login';
-      const pendingId = sessionStorage.getItem('tobira.pendingMission');
-      state.pendingId = mockMissions.some((mission) => mission.id === pendingId) ? pendingId : null;
+      state.pendingId = sessionStorage.getItem('tobira.pendingMission');
     }
     return { st: state };
   });
@@ -79,46 +79,31 @@ export function AppProvider({ children }: { children: ReactNode }) {
   ));
 
   useEffect(() => {
-    if (!auth) return;
-    let revision = 0;
-    const unsubscribe = onIdTokenChanged(auth, async (user) => {
-      const received = ++revision;
-      if (!user) { act.syncAccount(null); return; }
-      try {
-        const token = await getIdTokenResult(user);
-        if (received !== revision) return;
-        act.syncAccount({
-          id: user.uid, name: user.displayName || '応援メンバー', email: user.email || '',
-          verified: token.claims.email_verified === true, avatar: user.photoURL || '',
-          via: token.signInProvider === 'google.com' ? 'Google' : 'メール',
-        });
-      } catch {
-        if (received !== revision) return;
-        act.syncAccount(null);
-        act.toast('ログイン状態を確認できませんでした。もう一度ログインしてください。');
-      }
-    });
-    return () => { revision += 1; unsubscribe(); };
-  }, [act]);
-
-  useEffect(() => {
     if (!supabase) return;
     const client = supabase;
+    void act.refreshCatalog();
     void act.refreshNotices().catch(() => act.set({ noticesStatus: 'error' }));
+    let alive = true;
+    let authRevision = 0;
     const { data: { subscription } } = client.auth.onAuthStateChange((_event, session) => {
+      const revision = ++authRevision;
       const user = session?.user;
       if (!user || user.is_anonymous) { act.syncAccount(null); return; }
       const pendingId = sessionStorage.getItem('tobira.pendingMission');
       if (pendingId) { act.set({ pendingId, view: 'login' }); sessionStorage.removeItem('tobira.pendingMission'); }
       const displayName = typeof user.user_metadata.display_name === 'string' ? user.user_metadata.display_name.trim() : '';
-      act.syncAccount({ id: user.id, name: displayName || user.user_metadata.full_name || user.user_metadata.name || '応援メンバー', email: user.email || '',
-        verified: true, avatar: user.user_metadata.avatar_url || '', via: 'Google' });
-      // 管理者名簿に載っている人だけ「管理」タブを出す（is_admin が無い・失敗したときは出さない）
-      const uid = user.id;
-      void adminApi?.isAdmin().then((ok) => { if (ok && act.get().accountId === uid) act.set({ admin: true }); });
+      // Run Supabase queries after the authentication callback has returned.
+      setTimeout(() => {
+        if (!alive || revision !== authRevision) return;
+        act.syncAccount({ id: user.id, name: displayName || user.user_metadata.full_name || user.user_metadata.name || '応援メンバー',
+          email: user.email || '', verified: true, avatar: user.user_metadata.avatar_url || '' });
+        void adminApi?.isAdmin().then((ok) => {
+          if (alive && revision === authRevision && act.get().accountId === user.id) act.set({ admin: ok });
+        });
+      }, 0);
     });
     void startSupabaseSession().catch(() => act.toast('接続できませんでした。時間をおいて再読み込みしてください。'));
-    return () => subscription.unsubscribe();
+    return () => { alive = false; subscription.unsubscribe(); };
   }, [act]);
 
   useEffect(() => {
@@ -136,15 +121,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // ダークモードは :root の data-theme で切りかえる（色は theme/tokens.css）
   useEffect(() => { document.documentElement.dataset.theme = st.dark ? 'dark' : 'light'; }, [st.dark]);
 
-  const value = useMemo<AppCtx>(() => {
-    const start = startProgress(mockMissions, st);
-    const missions = mockMissions.map((m) => decorate(m, st, start.clear));
-    const byId: Record<string, MissionView> = {};
-    missions.forEach((m) => { byId[m.id] = m; });
-    return { st, act, wide, missions, byId, list: listMissions(missions, st), start, reward: rewardLines(st.pt),
+  const counts = useAchievementCounts(st.history.length);
+  const rules = useLiveData(readTitles);
+  const value = useMemo(() => {
+    const missions = st.catalog
+      .filter((mission) => !mission.archived || st.count[mission.id])
+      .map((mission) => decorate(mission, st, counts.data ? counts.data.byMission[mission.id] ?? 0 : null));
+    const byId = Object.fromEntries(missions.map((mission) => [mission.id, mission]));
+    const titles = titleList(st, st.catalog, rules.data ?? []);
+    return { st, act, wide, missions, byId, list: listMissions(missions, counts.data ? st : { ...st, sort: st.sort === 'popular' ? 'recommend' : st.sort }), counts, titles, titlesStatus: rules.status,
+      reloadTitles: rules.reload, reward: rewardLines(st.pt, rules.data ?? []),
       oauthError, clearOauthError: () => setOauthError(null) };
-  }, [st, act, wide, oauthError]);
+  }, [st, act, wide, counts, rules, oauthError]);
 
+  if (!supabase) return <main className="panel pad">接続設定を確認してください。</main>;
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

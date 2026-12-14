@@ -2,8 +2,6 @@
 import { useApp } from '../state/AppContext';
 import { POINT_NAME } from '../logic/constants';
 import { fmt } from '../logic/format';
-import { mockUser } from '../data';
-import { titleList } from '../logic/ranking';
 import { Icon } from '../components/Icon';
 import { KittenYard } from '../components/KittenYard';
 import { myAchievementTotal } from '../logic/timeline';
@@ -17,7 +15,7 @@ export function Avatar({ big }: { big?: boolean }) {
 }
 
 export function MypageScreen() {
-  const { st, act, list, reward } = useApp();
+  const { st, act, reward, titles, titlesStatus } = useApp();
   if (!st.logged) {
     return (
       <div className="panel stack g14" style={{ maxWidth: 520, padding: 24 }}>
@@ -27,27 +25,25 @@ export function MypageScreen() {
       </div>
     );
   }
-  const title = st.pointsStatus === 'ready' ? titleList(st).current : null;
-  const vals = [...mockUser.chart.values, st.todayGain];
-  const maxC = Math.max(1, ...vals);
-  const days = mockUser.chart.days;
+  const title = st.pointsStatus === 'ready' && titlesStatus === 'ready' && st.catalogStatus === 'ready' ? titles.current : null;
+  const pendingTitle = [st.pointsStatus, titlesStatus, st.catalogStatus];
   return (
     <div className="mypage-wrap">
       <div className="mypage-left">
         <div className="row g14">
           <Avatar />
           <div className="grow">
-            <DisplayNameEditor key={st.accountId || 'demo'} />
-            <div className="t-sm t-sub">{st.via}でログイン中{st.admin ? '（管理者）' : ''}</div>
+            <DisplayNameEditor key={st.accountId} />
+            <div className="t-sm t-sub">Googleでログイン中{st.admin ? '（管理者）' : ''}</div>
             <div className={title ? 't-sm t-bold t-link' : 't-sm t-sub'}>
-              称号　{st.pointsStatus === 'loading' ? '読み込み中…' : st.pointsStatus === 'error' ? '取得できませんでした' : title?.name ?? '未取得'}
+              称号　{pendingTitle.includes('error') ? '取得できませんでした' : pendingTitle.includes('loading') ? '読み込み中…' : title?.name ?? '未取得'}
             </div>
           </div>
           <button type="button" className="btn btn-outline" style={{ padding: '0 14px' }} onClick={() => act.go('account')}>アカウント管理</button>
         </div>
-        <div className={st.connected ? 'stack g8' : 'grid-3'}>
+        <div className="stack g8">
           <div className="card stat" aria-live="polite">
-            <span className="t-sm t-sub">{st.connected ? POINT_NAME : '累計'}</span>
+            <span className="t-sm t-sub">{POINT_NAME}</span>
             <span className="stat-num">{st.pointsStatus === 'ready' ? fmt(st.pt) : '—'}</span>
           </div>
           {st.pointsStatus === 'loading' && <p role="status" className="t-sm t-sub">ポイントを読み込み中…</p>}
@@ -57,38 +53,22 @@ export function MypageScreen() {
               <button type="button" className="btn btn-outline self-start" onClick={act.refreshPoints}>再読み込み</button>
             </div>
           )}
-          {!st.connected && <>
-            <div className="card stat"><span className="t-sm t-sub">達成</span><span className="stat-num">{list.achCount}</span></div>
-            <div className="card stat"><span className="t-sm t-sub">未達成</span><span className="stat-num">{list.notCount}</span></div>
-          </>}
         </div>
         <section className="card stack g6 pad" aria-label="あなたの子猫">
           <h2 className="h-card">あなたの子猫</h2>
-          <KittenYard count={myAchievementTotal(st)} cap={12} label="あなたが達成した数" />
+          {st.pointsStatus === 'ready' && <KittenYard count={myAchievementTotal(st)} cap={12} label="あなたが達成した数" />}
         </section>
         <button type="button" className="tile-btn" style={{ minHeight: 'var(--tap-lg)', padding: '0 16px', gap: 12, borderRadius: 'var(--r-card)' }} onClick={() => act.go('rewards')}>
           <Icon name="gift" color="var(--c-icon-on)" />
-          <span className="grow t-bold">報酬</span>
+          <span className="grow t-bold">称号</span>
           {st.pointsStatus === 'ready' && <span className="t-sm t-sub t-nowrap">{reward.nextLineShort}</span>}
           <span aria-hidden="true">›</span>
         </button>
-        {!st.connected && <section className="card stack g6 pad">
-          <h2 className="h-card">{POINT_NAME}の推移（この7日）</h2>
-          <div className="chart" role="img" aria-label={'この7日の' + POINT_NAME + '　' + vals.map((v, i) => days[i] + ' ' + v).join('、')}>
-            {vals.map((v, i) => (
-              <div key={days[i]} className="chart-col">
-                <span className="t-xs t-bold">{fmt(v)}</span>
-                <div className={'chart-bar' + (i === 6 ? ' today' : '')} style={{ height: Math.max(3, Math.round((v / maxC) * 56)) }} />
-                <span className="t-xs t-sub">{days[i]}</span>
-              </div>
-            ))}
-          </div>
-        </section>}
       </div>
       <section className="card history">
         <h2 className="h-card">達成の履歴</h2>
         <div className="noscroll" tabIndex={0} aria-label="達成の履歴（スクロールできます）" style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
-          {st.connected && st.pointsStatus === 'ready' && st.history.length === 0 && <p className="t-sm t-sub">達成の履歴はまだありません。</p>}
+          {st.pointsStatus === 'ready' && st.history.length === 0 && <p className="t-sm t-sub">達成の履歴はまだありません。</p>}
           {st.history.map((h, i) => (
             <div key={i} className="history-row">
               <span className="t-sub">{h.t}</span>

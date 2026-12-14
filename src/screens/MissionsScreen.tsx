@@ -5,7 +5,7 @@ import { TILE_DEFS } from '../logic/constants';
 import type { Filter, SortKey } from '../types';
 import { Icon } from '../components/Icon';
 import { MissionRow } from '../components/MissionRow';
-import { Tabs } from '../components/parts';
+import { DataStatus } from '../components/DataStatus';
 import { MissionDetail } from './MissionDetail';
 
 type StatusFilter = 'all' | 'not-done' | 'started' | 'done';
@@ -30,7 +30,7 @@ function ListMenu<T extends string>({ label, icon, value, options, onPick }: { l
 }
 
 function GenreTiles() {
-  const { st, act } = useApp();
+  const { st, act, missions } = useApp();
   // マウスでも横にドラッグして動かせるようにする（試作と同じ）
   const drag = useRef<{ x: number; sl: number; moved: boolean } | null>(null);
   const moved = useRef(false);
@@ -71,7 +71,7 @@ function GenreTiles() {
       onPointerUp={() => { drag.current = null; setTimeout(() => { moved.current = false; }, 0); }}
       onPointerLeave={() => { drag.current = null; }}
     >
-      {TILE_DEFS.map((t) => {
+      {TILE_DEFS.filter((tile) => tile.key === 'all' || missions.some((m) => m.cat === tile.key)).map((t) => {
         const on = st.filter === t.key;
         return (
           <button key={t.key} type="button" role="radio" aria-checked={on} className="tile" onClick={() => { if (!moved.current) act.set({ filter: t.key as Filter }); }}>
@@ -85,36 +85,28 @@ function GenreTiles() {
 }
 
 export function MissionsScreen() {
-  const { st, act, wide, list, byId } = useApp();
+  const { st, act, wide, list, byId, counts } = useApp();
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const main = statusFilter === 'done' ? [] : statusFilter === 'started' ? list.main.filter((m) => m.isStarted) : list.main;
   const done = statusFilter === 'all' || statusFilter === 'done' ? list.done : [];
-  const showList = wide || st.view === 'missions';
+  const showList = wide || (st.view === 'missions' && !st.sel);
   const sel = st.sel ? byId[st.sel] : null;
-  const showDetail = wide ? st.view === 'missions' && !!sel : st.view === 'detail';
+  const sort = st.sort === 'popular' && !counts.data ? 'recommend' : st.sort;
   const row = (id: string) => ({ onOpen: () => act.openMission(id), onChallenge: () => act.challenge(id) });
 
   return (
     <div className="missions-row">
       {showList && (
         <div className="stack g14" style={{ flex: '1 1 0', minWidth: 0 }}>
-          <Tabs label="ミッションの種類" value={st.mtab} onPick={act.pickMissionTab} tabs={[{ key: 'main', label: 'ミッション' }, { key: 'daily', label: 'デイリー' }]} />
-          {st.mtab === 'daily' && (
-            <div className="stack g10">
-              <div className="t-md t-sub">毎日0時に回数が戻ります　今日 {list.dailyDone} / {list.dailyMax} 回</div>
-              <div className="grid-1 grid-list">
-                {list.daily.map((m) => <MissionRow key={m.id} m={m} {...row(m.id)} />)}
-              </div>
-            </div>
-          )}
-          {st.mtab === 'main' && (
+          <DataStatus status={st.catalogStatus} label="ミッション" retry={act.refreshCatalog} />
+          {st.catalogStatus === 'ready' && (
             <div className="stack g12">
               <GenreTiles />
               <div className="row g8">
                 <span className="t-md t-sub" role="status">{main.length + done.length}件</span>
                 <div className="push row">
                   <ListMenu<StatusFilter> label="ミッションの状態で絞り込む" icon="filter_list_24dp_1F1F1F_FILL0_wght400_GRAD0_opsz24.svg" value={statusFilter} onPick={setStatusFilter} options={[{ value: 'all', label: 'すべて' }, { value: 'not-done', label: '未達成' }, { value: 'started', label: 'チャレンジ中' }, { value: 'done', label: '達成済み' }]} />
-                  <ListMenu<SortKey> label="ミッションを並べ替える" icon="sort_24dp_1F1F1F_FILL0_wght400_GRAD0_opsz24.svg" value={st.sort} onPick={(sort) => act.set({ sort })} options={[{ value: 'recommend', label: 'おすすめ順' }, { value: 'pt', label: 'ポイントの高い順' }, { value: 'popular', label: '人気順' }, { value: 'new', label: '新しい順' }]} />
+                  <ListMenu<SortKey> label="ミッションを並べ替える" icon="sort_24dp_1F1F1F_FILL0_wght400_GRAD0_opsz24.svg" value={sort} onPick={(sort) => act.set({ sort })} options={[{ value: 'recommend', label: 'おすすめ順' }, { value: 'pt', label: 'ポイントの高い順' }, ...(counts.data ? [{ value: 'popular' as const, label: '人気順' }] : []), { value: 'new', label: '新しい順' }]} />
                 </div>
               </div>
               {main.length + done.length === 0 && <p className="t-md t-sub">条件に合うミッションはありません。</p>}
@@ -137,7 +129,11 @@ export function MissionsScreen() {
         </div>
       )}
       {/* 説明は選んだときだけ右に出す。選んでいないときは場所を取らず、一覧が横いっぱいに広がる */}
-      {showDetail && sel && <MissionDetail m={sel} />}
+      {sel && <MissionDetail m={sel} />}
+      {!showList && !sel && <div className="stack g8"><DataStatus status={st.catalogStatus} label="ミッション" retry={act.refreshCatalog} />
+        {st.catalogStatus === 'ready' && <p>このミッションは公開を終了しました。</p>}
+        <button type="button" className="btn btn-outline" onClick={() => act.navPick('missions')}>ミッション一覧</button>
+      </div>}
     </div>
   );
 }

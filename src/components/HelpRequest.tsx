@@ -3,7 +3,7 @@ import { useApp } from '../state/AppContext';
 import { supabase } from '../supabase/client';
 
 export function HelpRequest() {
-  const { st, act } = useApp();
+  const { st } = useApp();
   const [description, setDescription] = useState('');
   const [link, setLink] = useState('');
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
@@ -25,7 +25,7 @@ export function HelpRequest() {
     } catch { setMessage('申請を確認できませんでした。内容を変えずにもう一度送信してください。'); }
     finally { setBusy(false); }
   }
-  if (!st.logged) return <button type="button" className="btn btn-primary" onClick={act.goLogin}>ログインして申請</button>;
+  if (!st.logged) return null;
   return <form className="stack g8" onSubmit={(e) => void submit(e)}>
     <label className="label" htmlFor="help-description">手伝った内容</label>
     <textarea id="help-description" className="textarea" rows={4} minLength={3} maxLength={500} required disabled={busy} value={description} onChange={(e) => { setDescription(e.target.value); setRequestId(crypto.randomUUID()); }} />

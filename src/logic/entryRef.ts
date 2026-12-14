@@ -1,5 +1,4 @@
 // 入口リンクのパラメータ（?ref=A〜D）を読み取る。
-// 今は読むだけ。どこから来た人かの記録（データ画面の集計）には、まだつないでいない。
 
 export const ENTRY_REFS = ['A', 'B', 'C', 'D'] as const;
 export type EntryRef = (typeof ENTRY_REFS)[number];

@@ -6,7 +6,6 @@ import { fmt } from '../logic/format';
 import { Icon } from './Icon';
 import { Bar } from './parts';
 import { useShownPoints } from '../hooks/useShownPoints';
-import { rewardLines } from '../logic/ranking';
 
 function useNavKey() {
   const { st } = useApp();
@@ -38,12 +37,11 @@ export function BottomNav() {
 }
 
 export function Sidebar() {
-  const { st, act } = useApp();
+  const { st, act, reward, titlesStatus } = useApp();
   const cur = useNavKey();
   const defs = useNavDefs();
   const min = st.sideMin;
   const shownPt = useShownPoints(st.pt);
-  const shown = rewardLines(shownPt);
   return (
     <aside className={'side' + (min ? ' min' : '')} aria-label="左のメニュー">
       <div className="side-top">
@@ -90,8 +88,8 @@ export function Sidebar() {
           <span className="t-bold t-nowrap" style={{ fontSize: 'var(--fs-3xl)', letterSpacing: '0.02em' }}>
             {st.pointsStatus === 'ready' ? fmt(shownPt) : '—'} <span className="t-sm t-point">{POINT_NAME}</span>
           </span>
-          <Bar w={shown.barW} accent />
-          <span className="t-sm t-sub">次の節目 {shown.nextLineText}　報酬を見る ›</span>
+          {st.pointsStatus === 'ready' && titlesStatus === 'ready' && <Bar w={reward.barW} accent />}
+          <span className="t-sm t-sub">{st.pointsStatus === 'ready' && titlesStatus === 'ready' && reward.nextLineText}　称号を見る ›</span>
         </button>
       ) : (
         <div className="side-card" style={{ gap: 10 }}>

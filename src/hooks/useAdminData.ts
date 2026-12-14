@@ -1,42 +1,30 @@
 // 管理画面に出す数。接続時は実データを取得し、失敗したときはエラーを表示する。
 import { useEffect, useState } from 'react';
-import { mockAdmin } from '../data';
 import { adminApi } from '../supabase/admin';
 import type { AdminStats, DailyRow, Participant, PersonRow } from '../supabase/admin-api';
-import { sample } from '../logic/daily-sample';
 
 /** データ画面で比べるために、前の期間の分も取る（90日＋90日） */
 export const DAILY_SPAN = 180;
 
 export interface AdminView {
-  status: 'demo' | 'loading' | 'ready' | 'error';
-  live: boolean;
+  status: 'loading' | 'ready' | 'error';
   summary: { opened: number; anon: number; google: number; achievements: number; thanks: number | null };
   entries: { ref: string; label: string; opened: number; google: number }[];
   depth: { label: string; n: number }[];
-  /** 日ごとの数（古い順、DAILY_SPAN 日分）。live が false のときは見本 */
+  /** 日ごとの数（古い順、DAILY_SPAN 日分） */
   daily: DailyRow[];
-  /** 1人ずつの記録（内訳と流れの図）。live のとき age は null（まだ集めていない） */
+  /** 1人ずつの記録（内訳と流れの図）。年代は集めていないため age は null */
   people: PersonRow[];
   participants: { id: string; name: string; google: boolean; ref: string; ach: number; pt: number | null; depth: string; title: string; want: string; x: string; last: string; days: number | null }[];
 }
 
-const REF_LABEL: Record<string, string> = Object.fromEntries(mockAdmin.entries.map((e) => [e.ref, e.label]));
+const REF_LABEL: Record<string, string> = { A: 'イベント', B: 'X', C: 'YouTube', D: 'Discord' };
 
-const SAMPLE = sample(DAILY_SPAN, { ...mockAdmin.summary, entries: mockAdmin.entries, depth: mockAdmin.depth });
-
-function mockView(): AdminView {
-  const A = mockAdmin;
-  return { status: 'demo', live: false, summary: { ...A.summary }, entries: A.entries, depth: A.depth, participants: A.participants.map((p, i) => ({ ...p, days: demoDays(p.ach, i) })), daily: SAMPLE.daily, people: SAMPLE.people };
-}
-
-/** 見本の「来た日数」。達成が多い人ほど多く来た形にする（同じ人は毎回同じ数） */
-const demoDays = (ach: number, i: number) => (ach === 0 ? 1 + (i % 2) : Math.min(28, Math.round(ach * 0.6) + 1 + (i % 3)));
+const emptyView: AdminView = { status: 'loading', summary: { opened: 0, anon: 0, google: 0, achievements: 0, thanks: null }, entries: [], depth: [], daily: [], people: [], participants: [] };
 
 function liveView(s: AdminStats, ps: Participant[], daily: DailyRow[]): AdminView {
   return {
     status: 'ready',
-    live: true,
     daily,
     people: ps.map((p) => ({ id: p.id, ref: p.ref, google: p.google, depth: p.ach > 0 ? 1 : 0, age: null, first: p.first, ach: p.ach })),
     summary: { opened: s.opened, anon: s.anon, google: s.google, achievements: s.achievements, thanks: null },
@@ -56,16 +44,17 @@ function liveView(s: AdminStats, ps: Participant[], daily: DailyRow[]): AdminVie
 }
 
 /** 管理者のときだけ本物を取りに行く */
-export function useAdminData(admin: boolean): AdminView {
-  const [view, setView] = useState<AdminView>(() => ({ ...mockView(), status: adminApi ? 'loading' : 'demo' }));
+export function useAdminData(admin: boolean) {
+  const [revision, setRevision] = useState(0);
+  const [view, setView] = useState<AdminView>(emptyView);
   useEffect(() => {
     if (!admin || !adminApi) return;
     let alive = true;
     const api = adminApi;
     void Promise.all([api.stats(), api.participants(), api.daily(DAILY_SPAN)]).then(([s, ps, dl]) => {
-      if (alive) setView(s && ps && dl ? liveView(s, ps, dl) : { ...mockView(), status: 'error' });
-    }).catch(() => { if (alive) setView({ ...mockView(), status: 'error' }); });
+      if (alive) setView(s && ps && dl ? liveView(s, ps, dl) : { ...emptyView, status: 'error' });
+    }).catch(() => { if (alive) setView({ ...emptyView, status: 'error' }); });
     return () => { alive = false; };
-  }, [admin]);
-  return view;
+  }, [admin, revision]);
+  return { ...view, reload: () => { setView(emptyView); setRevision((value) => value + 1); } };
 }

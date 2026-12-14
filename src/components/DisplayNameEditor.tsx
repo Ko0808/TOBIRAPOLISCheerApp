@@ -1,6 +1,4 @@
 import { useState, type FormEvent } from 'react';
-import { updateProfile } from 'firebase/auth';
-import { firebaseAuth } from '../firebase/client';
 import { supabase } from '../supabase/client';
 import { useApp } from '../state/AppContext';
 
@@ -18,18 +16,15 @@ export function DisplayNameEditor() {
     const accountId = st.accountId;
     setBusy(true); setError('');
     try {
-      if (supabase) {
-        const { data: current, error: sessionError } = await supabase.auth.getUser();
-        if (sessionError || !current.user || current.user.id !== accountId) throw new Error('account_changed');
-        const { data, error: failure } = await supabase.auth.updateUser({ data: { display_name: name } });
-        if (failure || data.user?.id !== accountId) throw failure || new Error('account_changed');
-      } else if (firebaseAuth) {
-        const user = firebaseAuth.currentUser;
-        if (!user || user.uid !== accountId) throw new Error('account_changed');
-        await updateProfile(user, { displayName: name });
-      }
+      if (!supabase) throw new Error('not_configured');
+
+      const { data: current, error: sessionError } = await supabase.auth.getUser();
+      if (sessionError || !current.user || current.user.id !== accountId) throw new Error('account_changed');
+      const { data, error: failure } = await supabase.auth.updateUser({ data: { display_name: name } });
+      if (failure || data.user?.id !== accountId) throw failure || new Error('account_changed');
+
       if (act.get().accountId !== accountId || !act.get().logged) return;
-      act.set({ name, nameDraft: name });
+      act.set({ name });
       setEditing(false);
       act.toast('表示名を変更しました');
     } catch {

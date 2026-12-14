@@ -1,13 +1,14 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { PointsApiError } from '../firebase/points-api';
+export interface PointAward { missionId: string; title?: string; points: number; awardedAt: number }
+export class PointsApiError extends Error {}
 
 export function createSupabasePointsApi(client: SupabaseClient) {
   return {
     async getPoints(uid: string) {
       const { data, error } = await client.from('achievements')
-        .select('mission_id,pt,achieved_at').eq('user_id', uid).order('achieved_at', { ascending: false });
+        .select('mission_id,pt,achieved_at,missions(title)').eq('user_id', uid).order('achieved_at', { ascending: false });
       if (error) throw new PointsApiError('request_failed');
-      const awards = data.map((row) => ({ missionId: row.mission_id as string, points: row.pt as number, awardedAt: Date.parse(row.achieved_at as string) }));
+      const awards = data.map((row) => ({ missionId: row.mission_id as string, title: (row.missions as { title?: string } | null)?.title, points: row.pt as number, awardedAt: Date.parse(row.achieved_at as string) }));
       return { awards, balance: awards.reduce((sum, award) => sum + award.points, 0) };
     },
     async claimCode(_uid: string, missionId: string, code: string) {

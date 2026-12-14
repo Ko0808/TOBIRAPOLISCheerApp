@@ -1,48 +1,48 @@
 // 画面の操作（押したときの動き）。状態の読み書きだけで、React には依存しない。
 // get で今の状態を読み、set で一部を書きかえる。ほかの枠組みでも get/set を渡せば動く。
-import type { AppState, LoginVia, Mission, NavKey, View } from '../types';
-import { mockEvents, mockMissions } from '../data';
-import type { MockEvent } from '../data';
+import type { AppState, NavKey, View } from '../types';
+import { readCatalog } from '../supabase/content';
 import { POINT_NAME } from '../logic/constants';
 import { fmt, nowLabel } from '../logic/format';
-import { decorate, startProgress } from '../logic/missions';
+import { decorate } from '../logic/missions';
 import { initialState, SIDE_MIN_KEY } from './initialState';
-import { PointsApiError, type createPointsApi, type PointAward } from '../firebase/points-api';
+import { PointsApiError, type createSupabasePointsApi, type PointAward } from '../supabase/points-api';
 import { supabase } from '../supabase/client';
 import { kittenBus } from '../logic/kitten';
 
 type Get = () => AppState;
 type Set = (patch: Partial<AppState>) => void;
-type Backend = ReturnType<typeof createPointsApi> & { signOut: () => Promise<void> };
+type Backend = ReturnType<typeof createSupabasePointsApi>;
 interface Account {
   id: string;
   email: string;
   verified: boolean;
-  via: 'Google' | 'メール';
   name: string;
   avatar: string;
-}
-
-const byId = (id: string): Mission => {
-  const m = mockMissions.find((x) => x.id === id);
-  if (!m) throw new Error('ミッションが見つからない: ' + id);
-  return m;
-};
-
-function openExternal(url: string) {
-  try { window.open(url, '_blank', 'noopener'); } catch { /* 開けなくても続ける */ }
 }
 
 function historyItem(award: PointAward) {
   return {
     t: nowLabel(new Date(award.awardedAt)),
-    title: mockMissions.find((m) => m.id === award.missionId)?.title ?? 'ミッション達成',
+    title: award.title ?? (award.missionId.startsWith('help_') ? '手伝いへのお礼' : 'ミッション達成'),
     pt: fmt(award.points),
   };
 }
 
 export function createActions(get: Get, set: Set, isWide: () => boolean, backend: Backend | null = null) {
   let pointsRequest = 0;
+  let catalogRequest = 0;
+
+  async function refreshCatalog() {
+    const request = ++catalogRequest;
+    if (!get().catalog.length) set({ catalogStatus: 'loading' });
+    try {
+      const catalog = await readCatalog();
+      if (request === catalogRequest) set({ catalog, catalogStatus: 'ready' });
+    } catch {
+      if (request === catalogRequest) set({ catalog: [], catalogStatus: 'error' });
+    }
+  }
 
   async function refreshNotices() {
     if (!supabase) return;
@@ -52,14 +52,14 @@ export function createActions(get: Get, set: Set, isWide: () => boolean, backend
   }
 
   async function postNotice() {
-    if (!supabase) { set({ extraNotice: true, readAll: false, toast: 'お知らせを出しました（デモ）' }); return; }
+    if (!supabase) return;
     const { noticeTitle, noticeBody, noticePending } = get();
     if (!noticeTitle.trim() || noticePending) return;
     set({ noticePending: true });
     try {
       const { error } = await supabase.rpc('admin_publish_notice', { p_title: noticeTitle.trim(), p_body: noticeBody });
       if (error) throw error;
-      set({ readAll: false, toast: 'お知らせを公開しました' });
+      set({ noticeTitle: '', noticeBody: '', toast: 'お知らせを公開しました' });
       await refreshNotices().catch(() => set({ noticesStatus: 'error' }));
     } catch { set({ toast: 'お知らせを公開できませんでした。もう一度お試しください。' }); }
     finally { set({ noticePending: false }); }
@@ -85,7 +85,7 @@ export function createActions(get: Get, set: Set, isWide: () => boolean, backend
 
   async function submitCode(id: string) {
     const { accountId, logged, code, codePending } = get();
-    if (!backend || !accountId || !logged || codePending || !code.trim() || !view(id).needCode) return;
+    if (!backend || !accountId || !logged || codePending || !code.trim() || !view(id)?.needCode) return;
     set({ codePending: true, codeError: '' });
     try {
       const result = await backend.claimCode(accountId, id, code);
@@ -100,7 +100,7 @@ export function createActions(get: Get, set: Set, isWide: () => boolean, backend
         pt: result.balance, pointsStatus: 'ready',
         count: { ...st.count, [id]: 1 },
         stage: { ...st.stage, [id]: '' },
-        history: st.count[id] ? st.history : [historyItem({ ...result, missionId: id }), ...st.history],
+        history: st.count[id] ? st.history : [historyItem({ ...result, missionId: id, title: view(id)?.title }), ...st.history],
         code: '',
         toast: result.awardedNow ? '+' + fmt(result.points) + POINT_NAME : 'このミッションのポイントは受け取り済みです',
       });
@@ -122,91 +122,33 @@ export function createActions(get: Get, set: Set, isWide: () => boolean, backend
       if (get().accountId === accountId) set({ codePending: false });
     }
   }
-  function gain(m: Mission, times: number, label?: string): Partial<AppState> {
-    const st = get();
-    const count = { ...st.count, [m.id]: (st.count[m.id] || 0) + times };
-    const stage = { ...st.stage, [m.id]: '' };
-    const g = m.pt * times;
-    kittenBus.launch(g);   // 達成1回につき子猫を1匹。箱に届いたところで数が増える
-    const history = [{ t: nowLabel(), title: label || m.title, pt: fmt(g) }, ...st.history];
-    return { count, stage, pt: st.pt + g, todayGain: st.todayGain + g, history, code: '', url: '', op: '', toast: '+' + fmt(g) + POINT_NAME + '　' + (label || m.title) };
-  }
-
   function view(id: string) {
     const st = get();
-    return decorate(byId(id), st, startProgress(mockMissions, st).clear);
+    const mission = st.catalog.find((item) => item.id === id && (!item.archived || st.count[id]));
+    return mission && decorate(mission, st);
   }
 
   function openMission(id: string) {
     const st = get();
-    const m = byId(id);
     const seen = { ...st.seen, [id]: true };
-    if (st.sel !== id) set({ codeError: '' });
-    if (isWide()) set({ view: 'missions', mtab: m.cat === 'daily' ? 'daily' : 'main', sel: id, seen, drawer: false });
-    else set({ view: 'detail', sel: id, back: st.view === 'detail' ? st.back : st.view, seen, drawer: false });
-  }
-
-  function markStarted(id: string) {
-    return { ...get().stage, [id]: 'started' };
+    const back = st.view === 'detail' ? st.back : st.view;
+    set({ view: isWide() ? 'missions' : 'detail', back, sel: id, seen, drawer: false,
+      ...(st.sel !== id ? { codeError: '', code: '' } : {}) });
   }
 
   function challenge(id: string) {
     const st = get();
-    const m = view(id);
-    if (m.flow === 'unavailable') { set({ toast: 'このミッションは準備中です' }); return; }
-    if (m.flow === 'help') { openMission(id); return; }
-    if (!st.logged) { set({ view: 'login', after: st.view === 'detail' ? 'missions' : st.view, pendingId: id, drawer: false }); return; }
-    if (m.flow === 'code') { set({ stage: markStarted(id) }); openMission(id); return; }
-    if (m.needX) { openMission(id); return; }
-    if (m.kind === 'tutorial') { set({ tut: 0 }); return; }
-    if (m.kind === 'survey') { set({ survey: true }); return; }
-    if (!m.url) { set({ stage: markStarted(id) }); openMission(id); return; }
-    if (m.kind === 'link') { openExternal(m.url); set(gain(m, 1)); return; }
-    if (st.confirmOn) { set({ confirmId: id, skipCheck: false }); return; }
-    openExternal(m.url);
-    set({ stage: markStarted(id) });
-  }
-
-  function finish(id: string) {
-    const st = get();
-    if (st.connected) { void submitCode(id); return; }
-    const m = byId(id);
-    // デモでも、管理画面でコードを出したミッションは、そのコードでだけ達成になる
-    if (m.kind === 'code' && m.eventCode && st.code.normalize('NFKC').trim().toUpperCase() !== m.eventCode) {
-      set({ codeError: 'コードが違います。管理画面で出したコードを入れてください。' });
+    const mission = view(id);
+    if (!mission || !mission.showChallenge) return;
+    if (!st.logged) {
+      set({ view: 'login', after: st.view === 'detail' ? 'missions' : st.view, pendingId: id, drawer: false });
       return;
     }
-    if (m.kind === 'xcount') {
-      const n = Math.min(m.step || 1, m.limit - (st.count[id] || 0));
-      set(gain(m, n, m.short + '（' + n + '件）'));
-    } else if (m.kind === 'buy') {
-      const yen = parseFloat(st.yen) || 0;
-      if (yen <= 0) { set({ toast: '払った額を入れてください' }); return; }
-      const u = gain({ ...m, pt: Math.round(yen * (m.rate || 0) * 10) / 10 }, 1, 'Clusterで購入（' + yen.toLocaleString('ja-JP') + '円）');
-      set({ ...u, order: '', yen: '' });
-    } else if (m.kind === 'text') {
-      set({ ...gain(m, 1), opCount: st.opCount + 1 });
-    } else {
-      set(gain(m, 1));
-    }
+    if (mission.flow === 'code') set({ stage: { ...st.stage, [id]: 'started' } });
+    openMission(id);
   }
 
   const go = (v: View) => set({ view: v, drawer: false, toast: '' });
-
-  function login(via: AppState['via'], admin = false) {
-    const s = get();
-    const u: Partial<AppState> = { logged: true, via, admin, drawer: false };
-    if (s.pendingId) {
-      if (isWide()) { u.view = 'missions'; u.sel = s.pendingId; u.mtab = byId(s.pendingId).cat === 'daily' ? 'daily' : 'main'; }
-      else { u.view = 'detail'; u.sel = s.pendingId; u.back = 'missions'; }
-      u.toast = 'ログインしました。続けてチャレンジできます';
-    } else {
-      u.view = s.after && s.after !== 'login' ? s.after : 'home';
-      u.toast = admin ? '管理者としてログインしました（デモ）。メニューのマイページの下に「管理」が増えています' : 'ログインしました';
-    }
-    u.pendingId = null;
-    set(u);
-  }
 
   function syncAccount(account: Account | null) {
     const st = get();
@@ -215,7 +157,8 @@ export function createActions(get: Get, set: Set, isWide: () => boolean, backend
       if (!st.accountId) { set({ authReady: true }); return; }
       pointsRequest += 1;
       set({
-        ...initialState(true), authReady: true, dark: st.dark,
+        ...initialState(), authReady: true, catalog: st.catalog, catalogStatus: st.catalogStatus,
+        notices: st.notices, noticesStatus: st.noticesStatus,
         view: st.logged ? 'home' : st.view, after: st.after, pendingId: st.pendingId,
         toast: st.logged ? 'ログアウトしました' : '',
       });
@@ -228,11 +171,18 @@ export function createActions(get: Get, set: Set, isWide: () => boolean, backend
       set({ pt: 0, history: [], count: {}, stage: {}, pointsStatus: 'loading', code: '', codeError: '', codePending: false });
     }
     set({
+      ...(changed ? { helpNotifications: [], helpNotificationsStatus: 'loading' as const } : {}),
       accountId: account.id, accountEmail: account.email, authReady: true,
-      name: account.name, avatar: account.avatar, via: account.via, logged: account.verified,
+      name: account.name, avatar: account.avatar, logged: account.verified,
     });
     if (account.verified && (changed || !st.logged)) {
-      if (st.view === 'login') login(account.via);
+      if (st.view === 'login') {
+        const pendingMission = st.pendingId;
+        if (pendingMission) {
+          set({ view: 'missions', pendingId: null });
+          openMission(pendingMission);
+        } else go(st.after === 'login' ? 'home' : st.after);
+      }
       void refreshPoints();
     }
   }
@@ -240,90 +190,37 @@ export function createActions(get: Get, set: Set, isWide: () => boolean, backend
   return {
     set,
     get,
-    // 管理画面のミッションとイベントの足し引き（デモ。この画面の中だけで、保存はしない）
-    addMission: (m: Mission) => { mockMissions.push(m); set({ rev: get().rev + 1, toast: 'ミッション「' + m.title + '」を足しました（デモ、保存はしません）' }); },
-    removeMission: (id: string) => {
-      const i = mockMissions.findIndex((m) => m.id === id);
-      if (i < 0) return;
-      const [m] = mockMissions.splice(i, 1);
-      const s = get();
-      set({ rev: s.rev + 1, sel: s.sel === id ? null : s.sel, toast: 'ミッション「' + m.title + '」を消しました（デモ、保存はしません）' });
-    },
-    addEvent: (e: MockEvent) => { mockEvents.events.push(e); mockEvents.events.sort((a, b) => a.d - b.d); set({ rev: get().rev + 1, toast: 'イベント「' + e.title + '」を足しました（デモ、保存はしません）' }); },
-    removeEvent: (idx: number) => {
-      if (mockEvents.events.length <= 1) { set({ toast: '最後の1件は消せません（ホームの「次のイベント」に使うため）' }); return; }
-      const [e] = mockEvents.events.splice(idx, 1);
-      if (e) set({ rev: get().rev + 1, toast: 'イベント「' + e.title + '」を消しました（デモ、保存はしません）' });
-    },
-    /** デモ：ミッションにイベントのコードを付ける（この画面の中だけ。保存はしない） */
-    setMissionCode: (id: string, code: string) => {
-      const m = mockMissions.find((x) => x.id === id);
-      if (m) { m.eventCode = code; set({ rev: get().rev + 1, toast: '「' + m.title + '」のコードを ' + code + ' にしました（デモ、保存はしません）' }); }
-    },
+    refreshCatalog,
     openMember: (id: string | null) => set({ memberId: id }),
     /** 別のタブ（お礼の承認など）から、参加者のまとめを開く */
     openMemberFrom: (id: string) => set({ adminTab: 'people', memberId: id }),
     go,
     openMission,
     challenge,
-    finish,
-    login: (via: LoginVia, admin = false) => { if (!backend) login(via, admin); },
+    finish: submitCode,
     syncAccount,
     refreshPoints,
     refreshNotices,
     navPick: (k: NavKey) => set({ view: k, toast: '', drawer: false, sel: k === 'missions' ? null : get().sel }),
     goLogin: () => set({ view: 'login', after: get().view === 'login' ? 'home' : get().view, pendingId: null, drawer: false }),
     loginBack: () => { const a = get().after; set({ view: a && a !== 'login' ? a : 'home', pendingId: null }); },
-    logout: () => {
-      if (backend) {
-        return backend.signOut().catch(() => set({ toast: 'ログアウトできませんでした。もう一度お試しください。' }));
-      }
-      set({ logged: false, admin: false, adminTab: 'overview', view: 'home', drawer: false, toast: 'ログアウトしました。ゲストで見ています' });
-    },
+    logout: () => backend?.signOut().catch(() => set({ toast: 'ログアウトできませんでした。もう一度お試しください。' })),
     drawerLogin: () => set({ view: 'login', after: get().view, drawer: false }),
     toast: (t: string) => set({ drawer: false, toast: t }),
     toggleDrawer: () => set({ drawer: !get().drawer }),
     closeDrawer: () => set({ drawer: false }),
-    toggleStartBar: () => set({ startMin: !get().startMin }),
-    goStartList: () => set({ view: 'missions', mtab: 'main', filter: 'start', sel: null, drawer: false }),
-    startNextGo: () => { const n = startProgress(mockMissions, get()).next; if (n) challenge(n.id); },
-    goNotices: () => set({ view: 'notices', readAll: true, drawer: false }),
-    goBack: () => set({ view: get().back || 'missions' }),
-    closeDetail: () => set({ sel: null }),
-    pickMissionTab: (t: 'main' | 'daily') => set({ mtab: t, view: 'missions', sel: null }),
-    pickDay: (d: number) => set({ day: get().day === d ? 0 : d }),
-    confirmCancel: () => set({ confirmId: null }),
-    confirmGo: () => {
-      const s = get();
-      if (!s.confirmId) return;
-      const u: Partial<AppState> = { confirmId: null, stage: { ...s.stage, [s.confirmId]: 'started' } };
-      if (s.skipCheck) u.confirmOn = false;
-      set(u);
+    goNotices: () => set({ view: 'notices', drawer: false }),
+    goBack: () => set({ view: get().back || 'missions', sel: null }),
+    closeDetail: () => set({ view: 'missions', sel: null }),
+    setDark: (dark: boolean) => {
+      try { localStorage.setItem('tobira.dark', dark ? '1' : '0'); } catch { /* 設定はこの画面内で反映する */ }
+      set({ dark });
     },
-    tutNext: () => {
-      const s = get();
-      if (s.tut < 3) { set({ tut: s.tut + 1 }); return; }
-      const u: Partial<AppState> = s.count.s_tut ? {} : gain(byId('s_tut'), 1);
-      set({ ...u, tut: -1, survey: !s.count.s_survey });
-    },
-    tutSkip: () => set({ tut: -1, toast: 'チュートリアルはミッションからいつでも見られます' }),
-    surveySend: () => { const s = get(); set({ ...(s.count.s_survey ? {} : gain(byId('s_survey'), 1)), survey: false }); },
-    surveySkip: () => set({ survey: false, toast: 'アンケートはあとからでも答えられます' }),
-    toggleChip: (field: 'genres' | 'wheres', g: string) => { const o = { ...get()[field] }; o[g] = !o[g]; set({ [field]: o }); },
-    flipLink: (n: LoginVia) => {
-      const l = { ...get().linked, [n]: !get().linked[n] };
-      set({ linked: l, toast: n + (l[n] ? 'を連携しました（シミュレーション）' : 'の連携を解除しました') });
-    },
-    saveName: () => { const v = (get().nameDraft || '').trim(); if (v) set({ name: v, toast: '表示名を「' + v + '」に変えました' }); },
-    pickAvatar: (f: File | undefined) => { if (f) { try { set({ avatar: URL.createObjectURL(f), toast: 'アイコンを変えました' }); } catch { /* 失敗しても続ける */ } } },
-    doDelete: () => set(initialState()),
-    approve: (id: string) => set({ approved: { ...get().approved, [id]: true }, toast: '承認しました。本人にお礼の通知が届きます（デモ）' }),
     toggleSide: () => {
       const v = !get().sideMin;
       try { localStorage.setItem(SIDE_MIN_KEY, v ? '1' : '0'); } catch { /* 残せなくても続ける */ }
       set({ sideMin: v });
     },
-    issueCode: () => set({ issued: 'TOBIRA-' + (1000 + Math.floor(Math.random() * 9000)) }),
     postNotice,
   };
 }

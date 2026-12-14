@@ -1,4 +1,6 @@
-# Cloudflare Pages 公開手順
+# Cloudflare Pages 公開手順（初期構成の参考）
+
+現在の本番は Cloudflare Workers です。フロントエンドを更新する前に、[READMEのDBと公開](../README.md#dbと公開)を確認してください。
 
 ## 1. Supabase の準備
 

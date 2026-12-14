@@ -3,13 +3,10 @@ import type { ComponentType } from 'react';
 import { useApp } from './state/AppContext';
 import type { View } from './types';
 import { Header } from './components/Header';
-import { StartBar } from './components/StartBar';
 import { BottomNav, Sidebar } from './components/Navigation';
 import { Drawer } from './components/Drawer';
 import { Toast } from './components/Toast';
-import { EntryRefBadge } from './components/EntryRefBadge';
 import { KittenLayer } from './components/KittenLayer';
-import { ConfirmOpenDialog, DeleteDialog, SurveyDialog, TutorialDialog } from './dialogs/Dialogs';
 import { HomeScreen } from './screens/HomeScreen';
 import { MissionsScreen } from './screens/MissionsScreen';
 import { EventsScreen } from './screens/EventsScreen';
@@ -20,9 +17,7 @@ import { LoginScreen } from './screens/LoginScreen';
 import { AccountScreen } from './screens/AccountScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { NoticesScreen } from './screens/NoticesScreen';
-import { ContactScreen } from './screens/ContactScreen';
 import { AdminScreen } from './screens/AdminScreen';
-import { DataScreen } from './screens/DataScreen';
 
 const SCREENS: Record<View, ComponentType> = {
   home: HomeScreen,
@@ -37,9 +32,7 @@ const SCREENS: Record<View, ComponentType> = {
   account: AccountScreen,
   settings: SettingsScreen,
   notices: NoticesScreen,
-  contact: ContactScreen,
   admin: AdminScreen,
-  data: DataScreen,
 };
 
 export default function App() {
@@ -51,20 +44,14 @@ export default function App() {
         {wide && <Sidebar />}
         <div className="body-col">
           <Header />
-          <StartBar />
           <main className={'main noscroll' + (st.view === 'admin' ? ' main-admin' : '')} key={st.view}>
             <Screen />
           </main>
           {!wide && <BottomNav />}
         </div>
         <Drawer />
-        <ConfirmOpenDialog />
-        <DeleteDialog />
-        <TutorialDialog />
-        <SurveyDialog />
         <Toast />
       </div>
-      <EntryRefBadge />
       <KittenLayer />
     </div>
   );

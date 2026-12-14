@@ -29,8 +29,5 @@ export default defineConfig(({ command, mode }) => {
 
   return {
     plugins: [react()],
-    server: {
-      proxy: { '/api/': 'http://127.0.0.1:8080' },
-    },
   }
 })

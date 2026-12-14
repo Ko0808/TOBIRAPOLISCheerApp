@@ -1,5 +1,5 @@
 // 管理画面の集計の呼び出し。関数は supabase/migrations/20261213000000_admin_and_counts.sql。
-// 関数がまだ無いときや失敗したときは null を返し、画面は仮のデータを出し続ける。
+// 取得に失敗したときは null を返す。
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 export interface AdminStats {
