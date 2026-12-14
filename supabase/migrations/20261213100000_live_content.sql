@@ -36,7 +36,9 @@ begin
   where n.nspname = 'public'
     and p.proname in ('mission_catalog', 'admin_add_mission', 'admin_archive_mission',
       'admin_feature_mission', 'admin_issue_code', 'admin_add_event', 'admin_remove_event',
-      'mission_totals', 'member_ranking');
+      'mission_totals', 'member_ranking')
+    -- The earlier admin review migration defines a separate three-argument overload.
+    and p.oid is distinct from to_regprocedure('public.admin_issue_code(text,text,integer)');
   if unexpected is not null then
     raise exception '追加予定の関数が既にあります: %', unexpected;
   end if;

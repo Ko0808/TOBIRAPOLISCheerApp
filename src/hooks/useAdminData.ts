@@ -15,7 +15,7 @@ export interface AdminView {
   daily: DailyRow[];
   /** 1人ずつの記録（内訳と流れの図）。年代は集めていないため age は null */
   people: PersonRow[];
-  participants: { id: string; name: string; google: boolean; ref: string; ach: number; pt: number | null; depth: string; title: string; want: string; x: string; last: string }[];
+  participants: { id: string; name: string; google: boolean; ref: string; ach: number; pt: number | null; depth: string; title: string; want: string; x: string; last: string; days: number | null }[];
 }
 
 const REF_LABEL: Record<string, string> = { A: 'イベント', B: 'X', C: 'YouTube', D: 'Discord' };
@@ -38,7 +38,7 @@ function liveView(s: AdminStats, ps: Participant[], daily: DailyRow[]): AdminVie
     ],
     participants: ps.map((p) => ({
       id: p.id, name: p.name, google: p.google, ref: p.ref, ach: p.ach, pt: p.pt, depth: p.ach > 0 ? '達成あり' : '開いただけ',
-      title: '', want: '', x: '', last: p.last,
+      title: '', want: '', x: '', last: p.last, days: p.days,
     })),
   };
 }

@@ -39,7 +39,7 @@ export type View =
 
 export type NavKey = 'home' | 'missions' | 'events' | 'ranking' | 'mypage' | 'admin';
 export type AdminTab = 'overview' | 'people' | 'missions' | 'events' | 'thanks' | 'codes';
-export type PeopleFilter = 'all' | 'google' | 'anon';
+export type PeopleFilter = 'all' | 'google' | 'anon' | 'repeat';
 export type Filter = 'all' | MissionCat;
 export type SortKey = 'recommend' | 'pt' | 'popular' | 'new';
 export type Span = 'month' | 'all';

@@ -57,7 +57,7 @@ test('全マイグレーションを適用し、公開データ・管理操作�
     await asUser('', 'anon');
     assert.equal((await db.query('select * from public.mission_catalog()')).rows.length, 5);
     assert.equal((await db.query('select * from public.events')).rows.length, 0);
-    await assert.rejects(db.exec('select public.admin_issue_code(null, null)'), /permission denied/);
+    await assert.rejects(db.exec('select public.admin_issue_code(null::text, null::timestamptz)'), /permission denied/);
     await assert.rejects(db.exec('select * from private.codes'), /permission denied/);
 
     await asUser(member);

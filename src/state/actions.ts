@@ -192,6 +192,8 @@ export function createActions(get: Get, set: Set, isWide: () => boolean, backend
     get,
     refreshCatalog,
     openMember: (id: string | null) => set({ memberId: id }),
+    /** 別のタブ（お礼の承認など）から、参加者のまとめを開く */
+    openMemberFrom: (id: string) => set({ adminTab: 'people', memberId: id }),
     go,
     openMission,
     challenge,

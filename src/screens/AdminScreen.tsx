@@ -11,8 +11,9 @@ import { Icon } from '../components/Icon';
 import { AdminHelp } from '../components/AdminHelp';
 
 
-const DEPTHS = ['開いただけ', '応援', '参加', '制作'];   // 関わりの深さ（浅い順）
-type PSort = 'ach' | 'last' | 'name' | 'depth';
+type PSort = 'ach' | 'days' | 'last' | 'name';
+/** 2日以上開いた人を「リピートしている人」とする */
+const isRepeat = (p: { days: number | null }) => (p.days ?? 0) >= 2;
 
 /** 「12/9」のような日付を、並べかえ用の数にする */
 const dayNum = (s: string) => { const m = /(\d+)\/(\d+)/.exec(s); return m ? Number(m[1]) * 100 + Number(m[2]) : 0; };
@@ -24,17 +25,18 @@ function People({ d }: { d: AdminView }) {
   const refLabel = (r: string) => d.entries.find((e) => e.ref === r)?.label || '入口なし';
   const q = st.pQuery.trim();
   const rows = all.filter((p) =>
-    (st.pFilter === 'all' || (st.pFilter === 'google' ? p.google : !p.google)) && (!q || p.name.includes(q)),
+    (st.pFilter === 'all' || (st.pFilter === 'repeat' ? isRepeat(p) : st.pFilter === 'google' ? p.google : !p.google)) && (!q || p.name.includes(q)),
   );
-  const depthOf = (p: { depth: string }) => Math.max(0, DEPTHS.indexOf(p.depth));
   const sorted = [...rows].sort((a, b) =>
     sort === 'ach' ? b.ach - a.ach : sort === 'last' ? dayNum(b.last) - dayNum(a.last)
-      : sort === 'depth' ? depthOf(b) - depthOf(a) || b.ach - a.ach : a.name.localeCompare(b.name, 'ja'));
+      : sort === 'days' ? (b.days ?? 0) - (a.days ?? 0) || b.ach - a.ach : a.name.localeCompare(b.name, 'ja'));
+  const hasDays = all.some((p) => p.days !== null);
   const maxAch = Math.max(1, ...all.map((p) => p.ach));
   const filters: { key: PeopleFilter; label: string; n: number }[] = [
     { key: 'all', label: 'すべて', n: all.length },
     { key: 'google', label: 'Googleでつないだ', n: all.filter((p) => p.google).length },
     { key: 'anon', label: '仮IDのまま', n: all.filter((p) => !p.google).length },
+    ...(hasDays ? [{ key: 'repeat' as const, label: 'リピートしている', n: all.filter(isRepeat).length }] : []),
   ];
   return (
     <div className="stack g12">
@@ -49,7 +51,7 @@ function People({ d }: { d: AdminView }) {
         <label className="row g6 t-sm t-sub push">並べかえ
           <select className="select select-pill" value={sort} onChange={(e) => setSort(e.target.value as PSort)}>
             <option value="ach">達成の多い順</option>
-            <option value="depth">関わりの深い順</option>
+            {hasDays && <option value="days">来た日数の多い順</option>}
             <option value="last">最近開いた順</option>
             <option value="name">名前順</option>
           </select>
@@ -62,27 +64,25 @@ function People({ d }: { d: AdminView }) {
       </div>
       <div className="card">
       <div className="person person-head" aria-hidden="true">
-        <span /><span>参加者</span><span /><span>深さ</span><span>達成</span><span>最後に開いた</span><span />
+        <span /><span>参加者</span><span /><span>来た日数</span><span>達成</span><span>最後に開いた</span><span />
       </div>
       <ul className="people-list" aria-label={'参加者 ' + sorted.length + '人'}>
         {sorted.map((p) => {
-          const dep = depthOf(p);
+          const rep = isRepeat(p);
           return (
             <li key={p.id}><button type="button" className={'person' + (p.google ? '' : ' anon')} onClick={() => act.openMember(p.id)}
-              aria-label={`${p.name}、${p.google ? 'Googleでつないだ人' : '仮IDの人'}、${p.ref ? refLabel(p.ref) + 'から' : '入口なし'}、深さ ${p.depth}、達成 ${p.ach}回、最後に開いた日 ${p.last}。まとめを開く`}>
+              aria-label={`${p.name}、${p.google ? 'Googleでつないだ人' : '仮IDの人'}、${p.ref ? refLabel(p.ref) + 'から' : '入口なし'}${p.days !== null ? '、来た日数 ' + p.days + '日' + (rep ? '（リピート）' : '') : ''}、達成 ${p.ach}回、最後に開いた日 ${p.last}。まとめを開く`}>
               <span className="person-av" aria-hidden="true">{p.google ? p.name.replace(/^メンバー/, '').charAt(0) : '?'}</span>
               <span className="person-main">
                 <span className="person-name">{p.name}</span>
                 <span className="person-sub">
                   <span className={'status ' + (p.google ? 'ok' : 'sub')}>{p.google ? 'Google' : '仮ID'}</span>
                   <span>{p.ref ? refLabel(p.ref) + 'から' : '入口なし'}</span>
+                  {rep && <span className="status repeat">リピート</span>}
                 </span>
               </span>
               <span />
-              <span className="person-depth" title={'関わりの深さ ' + p.depth}>
-                <span className="dots" aria-hidden="true">{DEPTHS.map((_, i) => <i key={i} className={i <= dep ? 'on' : ''} />)}</span>
-                <span className="t-xs t-sub">{p.depth}</span>
-              </span>
+              <span className="person-depth t-sm">{p.days === null ? <span className="t-sub">—</span> : <><b>{p.days}</b>日</>}</span>
               <span className="person-ach">
                 <b>{p.ach}</b>
                 <span className="mini-bar" aria-hidden="true"><span style={{ width: Math.round((p.ach / maxAch) * 100) + '%' }} /></span>

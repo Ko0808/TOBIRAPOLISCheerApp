@@ -23,7 +23,7 @@ export function NoticesScreen() {
         <div key={n.id} className="card stack g4 pad">
           <div className="row g10 t-sm"><span className="t-sub">{n.date}</span><span className="t-bold t-link" style={{ letterSpacing: '0.06em' }}>お知らせ</span></div>
           <div className="t-bold">{n.title}</div>
-          <div className="t-md t-sub">{n.body.replace('{pname}', POINT_NAME)}</div>
+          <div className="t-md t-sub" style={{ whiteSpace: 'pre-wrap' }}>{n.body.replace('{pname}', POINT_NAME)}</div>
         </div>
       ))}
     </div>

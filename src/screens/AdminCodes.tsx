@@ -13,6 +13,7 @@ export function Codes() {
   const [issued, setIssued] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [preview, setPreview] = useState(false);
   const missions = st.catalog.filter((item) => !item.archived);
 
   async function saveFeatured() {
@@ -74,13 +75,18 @@ export function Codes() {
     <section className="card stack g8 pad">
       <h2 className="h-card">お知らせを出す</h2>
       <label className="stack g4">見出し
-        <input className="input" maxLength={40} value={st.noticeTitle} onChange={(event) => act.set({ noticeTitle: event.target.value })} />
+        <input className="input" maxLength={40} value={st.noticeTitle} onChange={(event) => { act.set({ noticeTitle: event.target.value }); setPreview(false); }} />
       </label>
       <label className="stack g4">本文
-        <textarea className="textarea" rows={3} maxLength={300} value={st.noticeBody} onChange={(event) => act.set({ noticeBody: event.target.value })} />
+        <textarea className="textarea" rows={3} maxLength={300} value={st.noticeBody} onChange={(event) => { act.set({ noticeBody: event.target.value }); setPreview(false); }} />
       </label>
-      <button type="button" className="btn btn-primary self-start" disabled={!st.noticeTitle.trim() || !st.noticeBody.trim() || st.noticePending}
-        onClick={() => void act.postNotice()}>{st.noticePending ? '公開中…' : 'お知らせを出す'}</button>
+      {!preview ? <button type="button" className="btn btn-primary self-start" disabled={!st.noticeTitle.trim() || !st.noticeBody.trim() || st.noticePending} onClick={() => setPreview(true)}>見え方を確かめる</button> :
+        <div className="stack g8 notice-preview" role="region" aria-label="お知らせのプレビュー">
+          <span className="label">プレビュー</span>
+          <div className="card stack g4 pad"><strong>{st.noticeTitle}</strong><div style={{ whiteSpace: 'pre-wrap' }}>{st.noticeBody}</div></div>
+          <div className="row g8"><button type="button" className="btn btn-primary" disabled={st.noticePending} onClick={() => { void act.postNotice(); setPreview(false); }}>{st.noticePending ? '公開中…' : 'この内容で出す'}</button>
+            <button type="button" className="btn btn-outline" onClick={() => setPreview(false)}>直す</button></div>
+        </div>}
     </section>
   </div>;
 }

@@ -7,12 +7,13 @@ import { EventCalendar } from '../components/EventCalendar';
 import { DataStatus } from '../components/DataStatus';
 import { CAT_LABELS, POINT_NAME } from '../logic/constants';
 import { fmt } from '../logic/format';
-import type { MissionCat } from '../types';
+import type { Mission, MissionCat } from '../types';
 import type { AdminView } from '../hooks/useAdminData';
 import { BackButton } from '../components/parts';
 import { LineChart, SortTable, type Col } from '../components/Charts';
 import { adminApi } from '../supabase/admin';
 import type { HistoryRow } from '../supabase/admin-api';
+import { half, normTime } from '../logic/admin-input';
 
 const mdOf = (day: string) => Number(day.slice(5, 7)) + '/' + Number(day.slice(8, 10));
 
@@ -30,11 +31,11 @@ function useHistory(id: string): { rows: HistoryRow[]; status: 'loading' | 'read
 }
 
 const CATS = (Object.keys(CAT_LABELS) as MissionCat[]).filter((c) => c !== 'daily');
-type MissionSort = 'default' | 'title' | 'category' | 'points-desc' | 'points-asc';
-const MISSION_SORT_OPTIONS: { value: MissionSort; label: string }[] = [
-  { value: 'default', label: '元の順番' }, { value: 'title', label: '名前順' },
-  { value: 'category', label: 'ジャンル順' }, { value: 'points-desc', label: 'ポイントが多い順' },
-  { value: 'points-asc', label: 'ポイントが少ない順' },
+type MissionSort = 'added' | 'category' | 'points';
+const MISSION_SORT_OPTIONS: { value: MissionSort; label: string; asc: string; desc: string }[] = [
+  { value: 'added', label: '追加順', asc: '古い順', desc: '新しい順' },
+  { value: 'category', label: 'ジャンル順', asc: '昇順', desc: '降順' },
+  { value: 'points', label: 'ポイント順', asc: '少ない順', desc: '多い順' },
 ];
 
 function MissionActions({ title, onRemove }: { title: string; onRemove: () => void }) {
@@ -56,6 +57,27 @@ function MissionActions({ title, onRemove }: { title: string; onRemove: () => vo
   );
 }
 
+
+function CodeIssuer({ m }: { m: Mission }) {
+  const [hours, setHours] = useState(24);
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  async function issue() {
+    setBusy(true); setError(''); setCode('');
+    try {
+      const until = new Date(Date.now() + hours * 3600000).toISOString();
+      setCode(await changeContent<string>('admin_issue_code', { p_mission_id: m.id, p_valid_until: until }));
+    } catch { setError('コードを発行できませんでした。'); }
+    finally { setBusy(false); }
+  }
+  return <div className="code-issuer row g8">
+    <label className="t-sm">使える時間<select className="select" value={hours} onChange={(e) => setHours(Number(e.target.value))}><option value={3}>3時間</option><option value={24}>24時間</option><option value={168}>7日</option></select></label>
+    <button type="button" className="btn btn-outline" disabled={busy} onClick={() => void issue()}>コードを出す</button>
+    {code && <output aria-live="polite">{code}</output>}{error && <span role="alert">{error}</span>}
+  </div>;
+}
+
 export function MissionsAdmin() {
   const { act, st } = useApp();
   const [title, setTitle] = useState('');
@@ -67,7 +89,8 @@ export function MissionsAdmin() {
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
   const [expanded, setExpanded] = useState(false);
-  const [sort, setSort] = useState<MissionSort>('default');
+  const [sort, setSort] = useState<MissionSort>('added');
+  const [desc2, setDesc2] = useState(true);   // 降順（追加順なら新しい順）
   const sortMenu = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     const close = (event: PointerEvent) => {
@@ -81,13 +104,14 @@ export function MissionsAdmin() {
   const term = query.trim().normalize('NFKC').toLocaleLowerCase();
   const filtered = list.filter((m) => [m.title, m.desc, CAT_LABELS[m.cat], m.how]
     .some((value) => value.normalize('NFKC').toLocaleLowerCase().includes(term)));
+  const addedAt = new Map(list.map((m, i) => [m.id, i]));   // 一覧の並び＝足した順
   const sorted = [...filtered].sort((a, b) => {
-    if (sort === 'title') return a.title.localeCompare(b.title, 'ja');
-    if (sort === 'category') return CAT_LABELS[a.cat].localeCompare(CAT_LABELS[b.cat], 'ja');
-    if (sort === 'points-desc') return b.pt - a.pt;
-    if (sort === 'points-asc') return a.pt - b.pt;
-    return 0;
+    const k = sort === 'category' ? (CATS as MissionCat[]).indexOf(a.cat) - (CATS as MissionCat[]).indexOf(b.cat) || (addedAt.get(a.id)! - addedAt.get(b.id)!)
+      : sort === 'points' ? a.pt - b.pt || (addedAt.get(a.id)! - addedAt.get(b.id)!)
+        : addedAt.get(a.id)! - addedAt.get(b.id)!;
+    return desc2 ? -k : k;
   });
+  const sortOpt = MISSION_SORT_OPTIONS.find((option) => option.value === sort)!;
   const ptNum = Number(pt);
   const ok = title.trim() !== '' && Number.isInteger(ptNum) && ptNum >= 1 && ptNum <= 100000;
   async function save(operation: string, fields: Record<string, unknown>, done: () => void) {
@@ -125,7 +149,7 @@ export function MissionsAdmin() {
               {CATS.map((c) => <option key={c} value={c}>{CAT_LABELS[c]}</option>)}
             </select></label>
           <label className="stack g4"><span className="label">{POINT_NAME}</span>
-            <input className="input" type="number" min={1} step={1} inputMode="numeric" value={pt} onChange={(e) => setPt(e.target.value)} /></label>
+            <input className="input" type="text" inputMode="numeric" value={pt} onChange={(e) => setPt(e.target.value)} onBlur={() => setPt(half(pt).replace(/[^0-9]/g, ''))} aria-invalid={!(ptNum > 0)} /></label>
           <label className="stack g4 span-all"><span className="label">説明（任意）</span>
             <input className="input" value={desc} maxLength={2000} placeholder="ミッションの詳細に出る文" onChange={(e) => setDesc(e.target.value)} /></label>
         </div>
@@ -137,7 +161,7 @@ export function MissionsAdmin() {
           <img className="admin-mission-search-icon" src={`${import.meta.env.BASE_URL}icons/search_24dp_1F1F1F_FILL0_wght400_GRAD0_opsz24.svg`} alt="" />
           <input className="input" type="search" aria-label="ミッションを検索" value={query} onChange={(e) => { setQuery(e.target.value); setConfirmId(null); setExpanded(false); }} />
         </label>
-        {!open && <button type="button" className="btn btn-primary admin-mission-add" aria-label="ミッションを足す" onClick={() => setOpen(true)}><span aria-hidden="true">＋</span><span className="admin-mission-add-label" aria-hidden="true">ミッションを足す</span></button>}
+        {!open && <button type="button" className="btn btn-primary admin-mission-add" onClick={() => setOpen(true)}>＋ ミッションを足す</button>}
       </div>
       <section className={'card stack pad admin-mission-list' + (filtered.length > 10 ? ' admin-mission-list-expandable' : '')}>
         <div className="admin-mission-heading">
@@ -148,6 +172,9 @@ export function MissionsAdmin() {
               {MISSION_SORT_OPTIONS.map((option) => <button key={option.value} type="button" aria-pressed={sort === option.value} onClick={() => { setSort(option.value); setConfirmId(null); if (sortMenu.current) { sortMenu.current.open = false; sortMenu.current.querySelector('summary')?.focus(); } }}>{option.label}</button>)}
             </div>
           </details>
+          <button type="button" className="btn btn-outline admin-sort-dir" aria-label={'並び：' + sortOpt.label + '・' + (desc2 ? sortOpt.desc : sortOpt.asc) + '。押すと逆にする'} onClick={() => { setDesc2(!desc2); setConfirmId(null); }}>
+            {sortOpt.label}・{desc2 ? sortOpt.desc : sortOpt.asc} <span aria-hidden="true">{desc2 ? '↓' : '↑'}</span>
+          </button>
         </div>
         {term && <p className="t-sm t-sub" role="status">{filtered.length}件見つかりました</p>}
         {st.catalogStatus === 'ready' && filtered.length === 0 && <p className="t-sm t-sub" style={{ padding: '12px 0' }}>{term ? '該当するミッションはありません。検索する言葉を変えてください。' : 'ミッションはまだありません。'}</p>}
@@ -157,6 +184,7 @@ export function MissionsAdmin() {
               <span className="t-md t-bold">{m.title}</span>
               <span className="t-xs t-sub">{CAT_LABELS[m.cat]}　{m.kind === 'code' ? '+' + fmt(m.pt) + '　' : ''}{m.how}</span>
             </span>
+            {m.kind === 'code' && <CodeIssuer m={m} />}
             {confirmId === m.id ? (
               <span className="row g6">
                 <button type="button" className="btn btn-danger" style={{ padding: '0 14px' }} disabled={busy} onClick={() => void save('admin_archive_mission', { p_id: m.id }, () => setConfirmId(null))}>公開を終了</button>
@@ -189,7 +217,9 @@ export function EventsAdmin() {
   const [error, setError] = useState('');
   const entries = events.data ?? [];
   const rows = entries.filter((event) => event.day === day);
-  const ok = !!day && !!title.trim() && !!start && (!end || end > start);
+  const startTime = normTime(start);
+  const endTime = end.trim() ? normTime(end) : '';
+  const ok = !!day && !!title.trim() && !!startTime && endTime !== null && (!endTime || endTime > startTime);
   async function save(operation: string, fields: Record<string, unknown>, done: () => void) {
     if (busy) return;
     setBusy(true);
@@ -224,16 +254,16 @@ export function EventsAdmin() {
         <form className="stack g8 ev-form" onSubmit={(event) => {
           event.preventDefault();
           if (ok) void save('admin_add_event',
-            { p_title: title, p_day: day, p_start: start, p_end: end || null, p_place: place, p_mission_id: mission || null },
+            { p_title: title, p_day: day, p_start: startTime, p_end: endTime || null, p_place: place, p_mission_id: mission || null },
             () => { setTitle(''); setStart(''); setEnd(''); setPlace(''); setMission(''); });
         }}>
           <span className="label">この日に予定を足す</span>
           <input className="input" data-filled={!!title.trim()} required maxLength={120} value={title}
             aria-label="イベントの名前" placeholder="イベントの名前" onChange={(event) => setTitle(event.target.value)} />
           <div className="row g6">
-            <input className="input ev-time" data-filled={!!start} type="time" required value={start} aria-label="始まり（日本時間）" onChange={(event) => setStart(event.target.value)} />
+            <input className="input ev-time" data-filled={!!start} type="text" inputMode="numeric" placeholder="19:00" required value={start} aria-label="始まり（日本時間）" onChange={(event) => setStart(event.target.value)} />
             <span>〜</span>
-            <input className="input ev-time" data-filled={!!end} type="time" value={end} aria-label="終わり（日本時間）" onChange={(event) => setEnd(event.target.value)} />
+            <input className="input ev-time" data-filled={!!end} type="text" inputMode="numeric" placeholder="20:00" value={end} aria-label="終わり（日本時間）" onChange={(event) => setEnd(event.target.value)} />
           </div>
           <label className="ev-place">
             <img src={import.meta.env.BASE_URL + 'icons/location_on_24dp_1F1F1F_FILL0_wght400_GRAD0_opsz24.svg'} alt="" />
@@ -243,7 +273,9 @@ export function EventsAdmin() {
             <option value="">ミッションにつながない</option>
             {st.catalog.filter((item) => !item.archived).map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
           </select>
-          {end && start && end <= start && <p className="t-sm t-sub">終わりは始まりより後の時刻を選んでください。</p>}
+          {start && !startTime && <p className="t-sm t-sub">始まりの時刻を確認してください。</p>}
+          {end && endTime === null && <p className="t-sm t-sub">終わりの時刻を確認してください。</p>}
+          {endTime && startTime && endTime <= startTime && <p className="t-sm t-sub">終わりは始まりより後の時刻を入力してください。</p>}
           {error && <p role="alert" className="note-warn">{error}</p>}
           <div className="row g6">
             <button type="submit" className="btn btn-primary" disabled={!ok || busy}>足す</button>
@@ -294,7 +326,7 @@ function MemberBody({ d, p }: { d: AdminView; p: AdminView['participants'][numbe
           </div>
           <div className="grid-3">
             <div className="card stat"><span className="t-sm t-sub">達成</span><span className="stat-num">{p.ach}</span></div>
-            <div className="card stat"><span className="t-sm t-sub">深さ</span><span className="stat-num" style={{ fontSize: 'var(--fs-xl)' }}>{p.depth}</span></div>
+            <div className="card stat"><span className="t-sm t-sub">来た日数</span><span className="stat-num">{p.days === null ? '—' : p.days}</span></div>
             <div className="card stat"><span className="t-sm t-sub">{POINT_NAME}</span><span className="stat-num">{ptTotal === null ? '—' : fmt(ptTotal)}</span></div>
           </div>
         </section>
