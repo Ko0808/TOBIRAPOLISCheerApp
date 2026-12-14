@@ -6,7 +6,7 @@ export interface AdminStats {
   opened: number; anon: number; google: number; achievements: number; achievers: number;
   entries: { ref: string; opened: number; google: number }[];
 }
-export interface Participant { id: string; name: string; google: boolean; ref: string; ach: number; pt: number; last: string; first: string; days: number | null }
+export interface Participant { id: string; name: string; google: boolean; ref: string; ach: number; pt: number; last: string; first: string; days: number | null; cats: Record<string, number> }
 
 /** 日ごとの数。day は日本時間の YYYY-MM-DD。byRef の '' は入口なし */
 export interface DailyRow {
@@ -14,7 +14,7 @@ export interface DailyRow {
   achievements: number; achievementsGoogle: number; byRef: Record<string, number>;
 }
 /** 内訳と流れの図に使う、1人ずつの記録。depth は 0 開いただけ、1 達成あり（応援まで）、2 参加まで、3 制作・手伝いまで */
-export interface PersonRow { id: string; ref: string; google: boolean; depth: number; age: string | null; first: string; ach: number }
+export interface PersonRow { id: string; ref: string; google: boolean; depth: number; age: string | null; first: string; ach: number; cats: Record<string, number> }
 /** 今使えるイベントのコード。until は有効期限（ISO） */
 export interface EventCode { mission: string; code: string; until: string }
 /** 参加者の達成の履歴 */
@@ -75,6 +75,7 @@ export function createAdminApi(client: SupabaseClient) {
       return data.map((r: Record<string, unknown>) => ({
         id: String(r.id), name: String(r.name || ''), google: r.google === true, ref: String(r.ref || ''),
         ach: num(r.ach), pt: num(r.pt), days: r.visit_days == null ? null : num(r.visit_days),
+        cats: r.cats && typeof r.cats === 'object' ? Object.fromEntries(Object.entries(r.cats as Record<string, unknown>).map(([k, v]) => [k, num(v)])) : {},
         first: r.first_opened ? new Date(String(r.first_opened)).toLocaleDateString('sv-SE', { timeZone: 'Asia/Tokyo' }) : '',
         last: r.last_opened ? new Date(String(r.last_opened)).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric', timeZone: 'Asia/Tokyo' }) : '',
       }));

@@ -301,7 +301,8 @@ export function MemberPage({ d }: { d: AdminView }) {
 }
 
 function MemberBody({ d, p }: { d: AdminView; p: AdminView['participants'][number] }) {
-  const { act } = useApp();
+  const { act, st: app } = useApp();
+  const genreOf = (id: string, title: string) => { const m = app.catalog.find((x) => x.id === id); return m ? CAT_LABELS[m.cat] : title === '手伝いへのお礼' ? CAT_LABELS.make : '—'; };
   const refLabel = d.entries.find((e) => e.ref === p.ref)?.label || '入口なし';
   const initial = p.name.replace(/^仮ID\s*/, '').charAt(0) || '?';
   const H = useHistory(p.id);
@@ -310,6 +311,7 @@ function MemberBody({ d, p }: { d: AdminView; p: AdminView['participants'][numbe
   const histCols: Col<HistoryRow & { i: number }>[] = [
     { key: 'at', label: '日付', get: (r) => r.at + String(r.i).padStart(3, '0'), show: (r) => r.at.replace(/-/g, '/') },
     { key: 'title', label: 'ミッション', get: (r) => r.title },
+    { key: 'cat', label: 'ジャンル', get: (r) => genreOf(r.mission, r.title) },
     { key: 'pt', label: POINT_NAME, num: true, get: (r) => r.pt, show: (r) => '+' + fmt(r.pt) },
   ];
   const rows: [string, string][] = [
