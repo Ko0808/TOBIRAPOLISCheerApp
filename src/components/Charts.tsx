@@ -163,7 +163,8 @@ export function PieChart({ parts, unit, empty = 'この期間はまだいませ�
   );
 }
 
-export interface Stage { label: string; n: number; by?: Record<string, number> }
+/** parent を付けた段は、その段から分かれた枝（ジャンルなど）。枝どうしは重なりうるので、割合は親の段に対して出す */
+export interface Stage { label: string; n: number; by?: Record<string, number>; parent?: number }
 export interface StagePart { key: string; label: string; color: string }
 
 /** 流れの図（じょうご）。上から順に細っていく。上の段から何%残ったかと、最初から何%かを出す。
@@ -175,12 +176,14 @@ export function Funnel({ stages, unit, parts }: { stages: Stage[]; unit: string;
   return (
     <ol className="funnel">
       {stages.map((s, i) => {
-        const prev = i > 0 ? stages[i - 1].n : 0;
+        const par = s.parent ?? i - 1;
+        const prev = i > 0 ? stages[par].n : 0;
         const w = Math.max(s.n > 0 ? 1.5 : 0, (s.n / top) * 100);
         const segs = split ? parts!.map((p) => ({ ...p, v: s.by?.[p.key] || 0 })).filter((p) => p.v > 0) : [];
         const tip = hi && hi.stage === i ? segs.find((g) => g.key === hi.key) : undefined;
         return (
-          <li key={s.label}>
+          <li key={s.label} className={s.parent !== undefined ? 'funnel-branch' : undefined}>
+            {s.parent !== undefined && s.parent !== stages[i - 1].parent && <span className="t-xs t-sub funnel-branch-head">「{stages[s.parent].label}」の人が達成したジャンル（1人が2つ以上に入ることがあります）</span>}
             <div className="spread t-md">
               <span className="t-bold">{s.label}</span>
               <span className="t-nowrap"><span className="t-bold">{s.n}{unit}</span>
@@ -208,7 +211,7 @@ export function Funnel({ stages, unit, parts }: { stages: Stage[]; unit: string;
             </div>
             {tip
               ? <div className="t-xs funnel-tip"><span className="viz-key" style={{ background: tip.color }} /> {tip.label}　<span className="t-bold">{tip.v}{unit}</span>　この段の{Math.round((tip.v / Math.max(1, s.n)) * 100)}%{i > 0 && stages[0].by?.[tip.key] ? '　同じ色で見に来た人の' + Math.round((tip.v / stages[0].by[tip.key]) * 100) + '%がここまで進んだ' : ''}</div>
-              : i > 0 && <div className="t-xs t-sub">上の段の {prev ? Math.round((s.n / prev) * 100) : 0}% が進んだ</div>}
+              : i > 0 && <div className="t-xs t-sub">{s.parent !== undefined ? '「' + stages[par].label + '」の ' + (prev ? Math.round((s.n / prev) * 100) : 0) + '%' : '上の段の ' + (prev ? Math.round((s.n / prev) * 100) : 0) + '% が進んだ'}</div>}
           </li>
         );
       })}

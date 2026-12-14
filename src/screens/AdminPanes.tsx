@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../state/AppContext';
-import { changeContent } from '../supabase/content';
+import { changeContent, issueMissionCode, codeErrorText } from '../supabase/content';
 import { useCalendar } from '../hooks/useCalendar';
 import { eventTime } from '../logic/calendar';
 import { EventCalendar } from '../components/EventCalendar';
@@ -13,7 +13,7 @@ import { BackButton } from '../components/parts';
 import { LineChart, SortTable, type Col } from '../components/Charts';
 import { adminApi } from '../supabase/admin';
 import type { HistoryRow } from '../supabase/admin-api';
-import { half, normTime } from '../logic/admin-input';
+import { half, normCode, normTime } from '../logic/admin-input';
 
 const mdOf = (day: string) => Number(day.slice(5, 7)) + '/' + Number(day.slice(8, 10));
 
@@ -60,29 +60,46 @@ function MissionActions({ title, onRemove }: { title: string; onRemove: () => vo
 
 function CodeIssuer({ m }: { m: Mission }) {
   const [hours, setHours] = useState(24);
+  const [typed, setTyped] = useState('');
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const want = normCode(typed);
   async function issue() {
+    if (want === null) return;
     setBusy(true); setError(''); setCode('');
     try {
-      const until = new Date(Date.now() + hours * 3600000).toISOString();
-      setCode(await changeContent<string>('admin_issue_code', { p_mission_id: m.id, p_valid_until: until }));
-    } catch { setError('コードを発行できませんでした。'); }
+      setCode(await issueMissionCode(m.id, new Date(Date.now() + hours * 3600000), want));
+      setTyped('');
+    } catch (e) { setError(codeErrorText(e)); }
     finally { setBusy(false); }
   }
-  return <div className="code-issuer row g8">
+  return <div className="code-issuer row g8" style={{ flexWrap: 'wrap' }}>
+    <label className="t-sm">コード<input className="input" style={{ width: 170, minHeight: 36 }} value={typed} placeholder="空なら自動で作る" maxLength={40} aria-invalid={want === null}
+      onChange={(e) => { setTyped(e.target.value); setCode(''); }} /></label>
     <label className="t-sm">使える時間<select className="select" value={hours} onChange={(e) => setHours(Number(e.target.value))}><option value={3}>3時間</option><option value={24}>24時間</option><option value={168}>7日</option></select></label>
-    <button type="button" className="btn btn-outline" disabled={busy} onClick={() => void issue()}>コードを出す</button>
+    <button type="button" className="btn btn-outline" disabled={busy || want === null} onClick={() => void issue()}>コードを出す</button>
+    {want === null && <span className="t-xs ev-time-err" role="alert">半角の英数字とハイフンで4〜40字</span>}
     {code && <output aria-live="polite">{code}</output>}{error && <span role="alert">{error}</span>}
   </div>;
 }
+
+type AddKind = 'code' | 'link' | 'url' | 'form';
+/** 管理画面から足せる確かめ方。手伝いの承認は1つだけあればよいので、ここからは足さない */
+const ADD_KINDS: { key: AddKind; label: string }[] = [
+  { key: 'code', label: '配るコード（イベント、配信、もくもく会など）' },
+  { key: 'link', label: 'リンクを開いたら記録（フォロー、登録など）' },
+  { key: 'url', label: 'URLを貼る（ハッシュタグ付きの投稿、作品など）' },
+  { key: 'form', label: 'ご意見箱（文を送ったら記録）' },
+];
 
 export function MissionsAdmin() {
   const { act, st } = useApp();
   const [title, setTitle] = useState('');
   const [cat, setCat] = useState<MissionCat>('join');
   const [pt, setPt] = useState('');
+  const [kind, setKind] = useState<AddKind>('code');
+  const [link, setLink] = useState('');
   const [desc, setDesc] = useState('');
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -113,7 +130,8 @@ export function MissionsAdmin() {
   });
   const sortOpt = MISSION_SORT_OPTIONS.find((option) => option.value === sort)!;
   const ptNum = Number(pt);
-  const ok = title.trim() !== '' && Number.isInteger(ptNum) && ptNum >= 1 && ptNum <= 100000;
+  const linkOk = kind !== 'link' || /^https:\/\/\S+$/.test(link.trim());
+  const ok = title.trim() !== '' && Number.isInteger(ptNum) && ptNum >= 1 && ptNum <= 100000 && linkOk;
   async function save(operation: string, fields: Record<string, unknown>, done: () => void) {
     if (busy) return;
     setBusy(true);
@@ -130,8 +148,11 @@ export function MissionsAdmin() {
   }
   const add = () => {
     if (!ok) return;
-    void save('admin_add_mission', { p_title: title, p_category: cat, p_points: ptNum, p_description: desc }, () => {
-      setTitle(''); setPt(''); setDesc(''); setOpen(false);
+    // コードは今までの4つの引数の版を呼ぶ（新しいSQLより先に画面が公開されても、コードのミッションは足せるように）
+    const fields = kind === 'code' ? { p_title: title, p_category: cat, p_points: ptNum, p_description: desc }
+      : { p_title: title, p_category: cat, p_points: ptNum, p_description: desc, p_kind: kind, p_link: kind === 'link' ? link.trim() : null };
+    void save('admin_add_mission', fields, () => {
+      setTitle(''); setPt(''); setDesc(''); setLink(''); setKind('code'); setOpen(false);
     });
   };
   return (
@@ -148,6 +169,13 @@ export function MissionsAdmin() {
             <select className="select" value={cat} onChange={(e) => setCat(e.target.value as MissionCat)}>
               {CATS.map((c) => <option key={c} value={c}>{CAT_LABELS[c]}</option>)}
             </select></label>
+          <label className="stack g4"><span className="label">確かめ方</span>
+            <select className="select" value={kind} onChange={(e) => setKind(e.target.value as AddKind)}>
+              {ADD_KINDS.map((k) => <option key={k.key} value={k.key}>{k.label}</option>)}
+            </select></label>
+          {kind === 'link' && <label className="stack g4 span-all"><span className="label">開く先のリンク</span>
+            <input className="input" type="url" value={link} maxLength={500} placeholder="https://x.com/..." aria-invalid={!linkOk} onChange={(e) => setLink(e.target.value)} />
+            {!linkOk && link.trim() !== '' && <span className="t-xs ev-time-err" role="alert">https:// で始まるリンクにしてください</span>}</label>}
           <label className="stack g4"><span className="label">{POINT_NAME}</span>
             <input className="input" type="text" inputMode="numeric" value={pt} onChange={(e) => setPt(e.target.value)} onBlur={() => setPt(half(pt).replace(/[^0-9]/g, ''))} aria-invalid={!(ptNum > 0)} /></label>
           <label className="stack g4 span-all"><span className="label">説明（任意）</span>
@@ -182,7 +210,7 @@ export function MissionsAdmin() {
           <div key={m.id} className="row g10 admin-mission-row" style={{ minHeight: 'var(--tap-lg)', flexWrap: 'wrap' }}>
             <span className="grow stack g2" style={{ minWidth: 200 }}>
               <span className="t-md t-bold">{m.title}</span>
-              <span className="t-xs t-sub">{CAT_LABELS[m.cat]}　{m.kind === 'code' ? '+' + fmt(m.pt) + '　' : ''}{m.how}</span>
+              <span className="t-xs t-sub">{CAT_LABELS[m.cat]}　{m.kind !== 'approve' ? '+' + fmt(m.pt) + '　' : ''}{m.how}{m.kind === 'link' && m.link ? '　' + m.link : ''}</span>
             </span>
             {m.kind === 'code' && <CodeIssuer m={m} />}
             {confirmId === m.id ? (
@@ -191,7 +219,7 @@ export function MissionsAdmin() {
                 <button type="button" className="btn btn-outline" style={{ padding: '0 14px' }} onClick={() => setConfirmId(null)}>やめる</button>
               </span>
             ) : (
-              m.kind === 'code' && <MissionActions title={m.title} onRemove={() => setConfirmId(m.id)} />
+              m.kind !== 'approve' && <MissionActions title={m.title} onRemove={() => setConfirmId(m.id)} />
             )}
           </div>
         ))}
@@ -295,7 +323,8 @@ export function MemberPage({ d }: { d: AdminView }) {
 }
 
 function MemberBody({ d, p }: { d: AdminView; p: AdminView['participants'][number] }) {
-  const { act } = useApp();
+  const { act, st: app } = useApp();
+  const genreOf = (id: string, title: string) => { const m = app.catalog.find((x) => x.id === id); return m ? CAT_LABELS[m.cat] : title === '手伝いへのお礼' ? CAT_LABELS.make : '—'; };
   const refLabel = d.entries.find((e) => e.ref === p.ref)?.label || '入口なし';
   const initial = p.name.replace(/^仮ID\s*/, '').charAt(0) || '?';
   const H = useHistory(p.id);
@@ -304,6 +333,7 @@ function MemberBody({ d, p }: { d: AdminView; p: AdminView['participants'][numbe
   const histCols: Col<HistoryRow & { i: number }>[] = [
     { key: 'at', label: '日付', get: (r) => r.at + String(r.i).padStart(3, '0'), show: (r) => r.at.replace(/-/g, '/') },
     { key: 'title', label: 'ミッション', get: (r) => r.title },
+    { key: 'cat', label: 'ジャンル', get: (r) => genreOf(r.mission, r.title) },
     { key: 'pt', label: POINT_NAME, num: true, get: (r) => r.pt, show: (r) => '+' + fmt(r.pt) },
   ];
   const rows: [string, string][] = [

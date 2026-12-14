@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useApp } from '../state/AppContext';
-import { changeContent, readFeatured } from '../supabase/content';
+import { changeContent, readFeatured, issueMissionCode, codeErrorText } from '../supabase/content';
+import { normCode } from '../logic/admin-input';
 import { useLiveData } from '../hooks/useLiveData';
 import { DataStatus } from '../components/DataStatus';
 
@@ -11,6 +12,8 @@ export function Codes() {
   const [mission, setMission] = useState('');
   const [expiry, setExpiry] = useState('');
   const [issued, setIssued] = useState('');
+  const [typed, setTyped] = useState('');
+  const want = normCode(typed);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [preview, setPreview] = useState(false);
@@ -39,9 +42,15 @@ export function Codes() {
         setError('有効期限は現在より後の日時を選んでください。');
         return;
       }
-      setIssued(await changeContent<string>('admin_issue_code', { p_mission_id: mission, p_valid_until: value.toISOString() }));
-    } catch {
-      setError('コードを発行できませんでした。');
+      if (want === null) return;
+      if (want && value.getTime() - Date.now() > 720 * 3600000) {   // 手で決めたコードは admin_issue_code の3引数版で、期限は時間単位・最長30日
+        setError('自分で決めたコードの有効期限は、30日以内にしてください。');
+        return;
+      }
+      setIssued(await issueMissionCode(mission, value, want));
+      setTyped('');
+    } catch (e) {
+      setError(codeErrorText(e));
     } finally { setBusy(false); }
   }
 
@@ -59,7 +68,11 @@ export function Codes() {
       <label className="stack g4">有効期限（日本時間）
         <input className="input" type="datetime-local" value={expiry} disabled={busy} onChange={(event) => { setExpiry(event.target.value); setIssued(''); }} />
       </label>
-      <button type="button" className="btn btn-primary self-start" disabled={busy || !mission || !expiry} onClick={() => void issue()}>発行する</button>
+      <label className="stack g4">コード（空なら自動で作ります。自分で決めたコードの期限は1時間単位で、30日まで）
+        <input className="input" value={typed} disabled={busy} maxLength={40} placeholder="例　TOBIRA-1220" aria-invalid={want === null} onChange={(event) => { setTyped(event.target.value); setIssued(''); }} />
+        {want === null && <span className="t-xs ev-time-err" role="alert">半角の英数字とハイフンで、4〜40字にしてください</span>}
+      </label>
+      <button type="button" className="btn btn-primary self-start" disabled={busy || !mission || !expiry || want === null} onClick={() => void issue()}>発行する</button>
       {issued && <output className="t-bold" aria-live="polite">{issued}</output>}
     </section>
     <section className="card stack g8 pad">

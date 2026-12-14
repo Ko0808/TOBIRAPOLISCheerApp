@@ -1,3 +1,5 @@
+import { AdminSubmissions } from '../components/AdminSubmissions';
+import { CAT_LABELS } from '../logic/constants';
 import { useState, type ComponentType } from 'react';
 import { useApp } from '../state/AppContext';
 import { Codes } from './AdminCodes';
@@ -13,6 +15,9 @@ import { AdminHelp } from '../components/AdminHelp';
 
 type PSort = 'ach' | 'days' | 'last' | 'name';
 /** 2日以上開いた人を「リピートしている人」とする */
+/** 達成したジャンルを「参加する 2 作る・手伝う 1」（間は全角の空白）の形にする。並びは関わりが深くなる順 */
+const genreText = (cats: Record<string, number>) => (['start', 'join', 'voice', 'make', 'buy', 'daily'] as const)
+  .filter((c) => (cats[c] || 0) > 0).map((c) => CAT_LABELS[c] + ' ' + cats[c]).join('\u3000');
 const isRepeat = (p: { days: number | null }) => (p.days ?? 0) >= 2;
 
 /** 「12/9」のような日付を、並べかえ用の数にする */
@@ -69,9 +74,10 @@ function People({ d }: { d: AdminView }) {
       <ul className="people-list" aria-label={'参加者 ' + sorted.length + '人'}>
         {sorted.map((p) => {
           const rep = isRepeat(p);
+          const genres = genreText(p.cats);
           return (
             <li key={p.id}><button type="button" className={'person' + (p.google ? '' : ' anon')} onClick={() => act.openMember(p.id)}
-              aria-label={`${p.name}、${p.google ? 'Googleでつないだ人' : '仮IDの人'}、${p.ref ? refLabel(p.ref) + 'から' : '入口なし'}${p.days !== null ? '、来た日数 ' + p.days + '日' + (rep ? '（リピート）' : '') : ''}、達成 ${p.ach}回、最後に開いた日 ${p.last}。まとめを開く`}>
+              aria-label={`${p.name}、${p.google ? 'Googleでつないだ人' : '仮IDの人'}、${p.ref ? refLabel(p.ref) + 'から' : '入口なし'}${p.days !== null ? '、来た日数 ' + p.days + '日' + (rep ? '（リピート）' : '') : ''}、達成 ${p.ach}回${genres ? '（' + genres + '）' : ''}、最後に開いた日 ${p.last}。まとめを開く`}>
               <span className="person-av" aria-hidden="true">{p.google ? p.name.replace(/^メンバー/, '').charAt(0) : '?'}</span>
               <span className="person-main">
                 <span className="person-name">{p.name}</span>
@@ -80,6 +86,7 @@ function People({ d }: { d: AdminView }) {
                   <span>{p.ref ? refLabel(p.ref) + 'から' : '入口なし'}</span>
                   {rep && <span className="status repeat">リピート</span>}
                 </span>
+                {genres && <span className="person-genres t-xs t-sub">{genres}</span>}
               </span>
               <span />
               <span className="person-depth t-sm">{p.days === null ? <span className="t-sub">—</span> : <><b>{p.days}</b>日</>}</span>
@@ -99,7 +106,7 @@ function People({ d }: { d: AdminView }) {
   );
 }
 
-const PANES: Record<AdminTab, ComponentType<{ d: AdminView }>> = { overview: Insights, people: People, missions: MissionsAdmin, events: EventsAdmin, thanks: AdminHelp, codes: Codes };
+const PANES: Record<AdminTab, ComponentType<{ d: AdminView }>> = { overview: Insights, people: People, missions: MissionsAdmin, events: EventsAdmin, thanks: AdminHelp, posts: AdminSubmissions, codes: Codes };
 
 export function AdminScreen() {
   const { st, act } = useApp();
@@ -122,6 +129,7 @@ export function AdminScreen() {
           { key: 'missions', label: 'ミッション' },
           { key: 'events', label: 'イベント' },
           { key: 'thanks', label: 'お礼の承認' },
+          { key: 'posts', label: '投稿とご意見' },
           { key: 'codes', label: 'コードとお知らせ' },
         ]}
       />

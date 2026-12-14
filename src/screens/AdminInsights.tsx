@@ -1,3 +1,4 @@
+import { CAT_LABELS } from '../logic/constants';
 import { useState } from 'react';
 import type { AdminView } from '../hooks/useAdminData';
 import type { DailyRow, PersonRow } from '../supabase/admin-api';
@@ -13,6 +14,8 @@ const METRICS: { key: Metric; label: string; unit: string; note: string; g: keyo
   { key: 'newUsers', label: '新しく来た人', unit: '人', note: '初めて開いた人', g: 'google' },
   { key: 'achievements', label: '達成', unit: '件', note: '記録された達成の数', g: 'achievementsGoogle' },
 ];
+/** 流れの図で枝に出すジャンルの順。はじめの一歩から、関わりが深くなる順に並べる */
+const GENRES = ['start', 'join', 'voice', 'make', 'buy', 'daily'] as const;
 const RANGES: { key: Range; label: string }[] = [{ key: 7, label: '過去7日' }, { key: 28, label: '過去28日' }, { key: 90, label: '過去90日' }, { key: 0, label: '過去180日' }];
 /** 色は中身ごとに固定（期間や絞りこみを変えても色が入れかわらない） */
 const REF_COLOR: Record<string, string> = { A: 'var(--viz-1)', B: 'var(--viz-2)', C: 'var(--viz-3)', D: 'var(--viz-4)', '': 'var(--viz-5)' };
@@ -122,12 +125,16 @@ export function Insights({ d }: { d: AdminView }) {
     stage('見に来た', () => true),
     stage('アカウント登録', (p) => p.google),
     stage('達成まで', (p) => p.depth >= 1),
+    // 達成まで進んだ人を、達成したミッションのジャンルで分ける（手伝いの承認は「作る・手伝う」に入る）
+    ...GENRES.map((c) => ({ ...stage(CAT_LABELS[c], (p) => (p.cats[c] || 0) > 0), parent: 2 }))
+      .filter((s, i) => s.n > 0 || i < 4),
   ];
   const allRefs = fRefs.length === refItems.length;
   const whereFrom = allRefs ? 'すべての入口から来た' : refItems.filter((i) => fRefs.includes(i.key)).map((i) => i.label.replace(/^[A-D] /, '')).join('と') + 'から来た';
-  const last = stages[stages.length - 1];
+  const last = stages[2];
+  const topGenre = stages.slice(3).filter((s) => s.n > 0).sort((a, b) => b.n - a.n)[0];
   const sentence = fp.length
-    ? whereFrom + '人 ' + fp.length + '人のうち、アカウント登録は ' + stages[1].n + '人（' + pct(stages[1].n, fp.length) + '）、' + last.label + 'は ' + last.n + '人（' + pct(last.n, fp.length) + '）' + 'です。'
+    ? whereFrom + '人 ' + fp.length + '人のうち、アカウント登録は ' + stages[1].n + '人（' + pct(stages[1].n, fp.length) + '）、' + last.label + 'は ' + last.n + '人（' + pct(last.n, fp.length) + '）' + (topGenre ? '、達成したジャンルでいちばん多いのは「' + topGenre.label + '」の ' + topGenre.n + '人' : '') + 'です。'
     : '選んだ条件の人は、この期間にはいません。';
 
   type DayRow = { key: string; label: string; vg: number; va: number; n: number; ng: number; ach: number };
