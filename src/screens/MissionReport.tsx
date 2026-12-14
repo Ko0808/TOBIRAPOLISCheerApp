@@ -20,7 +20,7 @@ export function MissionReport({ m }: { m: MissionView }) {
       )}
       {m.needCode && (
         <form className="stack g8" onSubmit={(e) => { e.preventDefault(); act.finish(m.id); }}>
-          <label htmlFor="report-code" className="label">{st.connected ? '配られたコード' : '配られたコード（何を入れても通ります）'}</label>
+          <label htmlFor="report-code" className="label">{st.connected || m.eventCode ? '配られたコード' : '配られたコード（何を入れても通ります）'}</label>
           <input id="report-code" type="text" className="input" style={{ letterSpacing: '0.08em' }} value={st.code} maxLength={80}
             disabled={st.codePending} autoCapitalize="characters" spellCheck={false} autoComplete="off"
             onChange={(e) => act.set({ code: e.target.value, codeError: '' })} placeholder="例 TOBIRA-1115" />

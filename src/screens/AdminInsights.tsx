@@ -1,14 +1,15 @@
 // 管理画面の「概要とデータ」。YouTube アナリティクスの詳細モードを手本に、期間と日／週を上の1列で選ぶ。
 // グラフの使い分け（調べた結果。技術仕様書にも書く）:
 //   折れ線 … 日ごとの増え減り（流れ）。アカウント登録した人と、していない人（仮ID）の2本を重ねて差を見る
-//   円     … 全体の中の割合。参加者の内訳（入口／年齢層）と、どこまで関わったか
+//   円     … 全体の中の割合。参加者の内訳（入口）。年齢層は集めないので出さない。
+//            「どこまで関わったか」の円は、流れの図と中身が重なるので外した（12-13 レビュー）
 //   流れの図（横棒のじょうご）… 入口や年齢層を選ぶと、見に来た人がどこまで進んだかが段ごとに出る
 import { useState } from 'react';
 import type { AdminView } from '../hooks/useAdminData';
 import type { DailyRow, PersonRow } from '../supabase/admin-api';
 import { AGE_BANDS } from '../logic/daily-sample';
 import { fmt } from '../logic/format';
-import { Funnel, LineChart, PieChart, SortTable, type Col, type Part, type Series, type Stage } from '../components/Charts';
+import { Funnel, LineChart, PieChart, type Col, type Part, type Series, type Stage } from '../components/Charts';
 
 type Metric = 'visitors' | 'newUsers' | 'achievements';
 type Range = 7 | 28 | 90 | 0;
@@ -23,9 +24,11 @@ const RANGES: { key: Range; label: string }[] = [{ key: 7, label: '過去7日' }
 /** 色は中身ごとに固定（期間や絞りこみを変えても色が入れかわらない） */
 const REF_COLOR: Record<string, string> = { A: 'var(--viz-1)', B: 'var(--viz-2)', C: 'var(--viz-3)', D: 'var(--viz-4)', '': 'var(--viz-5)' };
 const AGE_COLOR = ['var(--viz-1)', 'var(--viz-2)', 'var(--viz-3)', 'var(--viz-4)', 'var(--viz-5)', 'var(--viz-6)'];
-const DEPTH_COLOR = ['var(--viz-o1)', 'var(--viz-o2)', 'var(--viz-o3)', 'var(--viz-o4)'];
-const C_GOOGLE = 'var(--viz-1)';
-const C_ANON = 'var(--viz-2)';
+// 折れ線は入口の色（viz-1〜5）と重ならないよう、茶色（登録した人）と灰色（していない人）にする
+const C_GOOGLE = 'var(--viz-line-g)';
+const C_ANON = 'var(--viz-line-a)';
+/** 年齢層は集めないと決めた（12-13）。見本の年齢層も出さない */
+const SHOW_AGE = false;
 
 const md = (day: string) => Number(day.slice(5, 7)) + '/' + Number(day.slice(8, 10));
 const pct = (n: number, d: number) => (d > 0 ? Math.round((n / d) * 100) : 0) + '%';
@@ -63,7 +66,7 @@ function Pills<K extends string | number>({ label, items, value, onPick, disable
 }
 
 /** いくつでも選べるボタン（流れの図の絞りこみ） */
-function Checks({ label, items, on, setOn }: { label: string; items: { key: string; label: string; color: string }[]; on: string[]; setOn: (v: string[]) => void }) {
+function Checks({ label, items, on, setOn, keys = true }: { label: string; items: { key: string; label: string; color: string }[]; on: string[]; setOn: (v: string[]) => void; keys?: boolean }) {
   const all = on.length === items.length;
   return (
     <div role="group" aria-label={label} className="row g6 viz-pills">
@@ -76,7 +79,7 @@ function Checks({ label, items, on, setOn }: { label: string; items: { key: stri
             key={it.key} type="button" className="pill pill-check" aria-pressed={pressed}
             onClick={() => setOn(all ? [it.key] : pressed ? (on.length > 1 ? on.filter((k) => k !== it.key) : items.map((i) => i.key)) : [...on, it.key])}
           >
-            <span className="viz-key" style={{ background: it.color }} /> {it.label}
+            {keys && <span className="viz-key" style={{ background: it.color }} />} {it.label}
           </button>
         );
       })}
@@ -90,13 +93,16 @@ export function Insights({ d }: { d: AdminView }) {
   const [metric, setMetric] = useState<Metric>('visitors');
   const [split, setSplit] = useState<'ref' | 'age'>('ref');
   const [showTable, setShowTable] = useState(false);
+  const [view, setView] = useState<'stack' | 'pct'>('stack');
   const refItems = d.entries.map((e) => ({ key: e.ref, label: e.ref ? e.ref + ' ' + e.label : e.label, color: REF_COLOR[e.ref] || 'var(--viz-5)' }));
   const ageItems = AGE_BANDS.map((a, i) => ({ key: a, label: a, color: AGE_COLOR[i] }));
   const [fRefs, setFRefs] = useState<string[]>(refItems.map((i) => i.key));
   const [fAges, setFAges] = useState<string[]>(AGE_BANDS);
-  const hasAge = d.people.some((p) => p.age !== null);
+  const hasAge = SHOW_AGE && d.people.some((p) => p.age !== null);
 
   const all = d.daily;
+  const today = all[all.length - 1];
+  const yday = all[all.length - 2];
   const span = range || all.length;
   const cur = all.slice(-span);
   const prev = range ? all.slice(-span * 2, -span) : [];
@@ -119,16 +125,28 @@ export function Insights({ d }: { d: AdminView }) {
   const newTotal = ppl.length;
   const refParts: Part[] = refItems.map((it) => ({ key: it.key || 'none', label: it.label, color: it.color, v: ppl.filter((p) => p.ref === it.key).length }));
   const ageParts: Part[] = ageItems.map((it) => ({ key: it.key, label: it.label, color: it.color, v: ppl.filter((p) => p.age === it.key).length }));
-  const depthLabels = d.live ? ['開いただけ', '達成まで'] : d.depth.map((x) => x.label);
-  const depthParts: Part[] = depthLabels.map((label, i) => ({ key: label, label, color: DEPTH_COLOR[d.live ? i * 2 : i], v: ppl.filter((p) => Math.min(p.depth, depthLabels.length - 1) === i).length }));
 
   // 流れの図：選んだ入口と年齢層の人が、どこまで進んだか
   const fp = ppl.filter((p) => fRefs.includes(p.ref) && (!hasAge || fAges.includes(p.age || '')));
+  // 2つ以上選んだら、棒を選んだものの割合で分ける。絞りこんだほう（「すべて」でないほう）で分け、どちらも「すべて」なら入口で分ける
+  const refsAll = fRefs.length === refItems.length, agesAll = fAges.length === AGE_BANDS.length;
+  const splitBy: 'ref' | 'age' | null =
+    fRefs.length >= 2 && !refsAll ? 'ref'
+      : hasAge && fAges.length >= 2 && !agesAll ? 'age'
+        : fRefs.length >= 2 ? 'ref'
+          : hasAge && fAges.length >= 2 ? 'age' : null;
+  const funnelParts = splitBy === 'ref' ? refItems.filter((i) => fRefs.includes(i.key)) : splitBy === 'age' ? ageItems.filter((i) => fAges.includes(i.key)) : undefined;
+  const stage = (label: string, ok: (p: PersonRow) => boolean): Stage => {
+    const hit = fp.filter(ok);
+    const by: Record<string, number> = {};
+    if (splitBy) for (const p of hit) { const k = splitBy === 'ref' ? p.ref : p.age || ''; by[k] = (by[k] || 0) + 1; }
+    return { label, n: hit.length, by };
+  };
   const stages: Stage[] = [
-    { label: '見に来た', n: fp.length },
-    { label: 'アカウント登録', n: fp.filter((p) => p.google).length },
-    { label: d.live ? '達成まで' : '応援まで（達成あり）', n: fp.filter((p) => p.depth >= 1).length },
-    ...(d.live ? [] : [{ label: '参加まで', n: fp.filter((p) => p.depth >= 2).length }, { label: '制作・手伝いまで', n: fp.filter((p) => p.depth >= 3).length }]),
+    stage('見に来た', () => true),
+    stage('アカウント登録', (p) => p.google),
+    stage(d.live ? '達成まで' : '応援まで（達成あり）', (p) => p.depth >= 1),
+    ...(d.live ? [] : [stage('参加まで', (p) => p.depth >= 2), stage('制作・手伝いまで', (p) => p.depth >= 3)]),
   ];
   const allRefs = fRefs.length === refItems.length;
   const allAges = fAges.length === AGE_BANDS.length;
@@ -164,6 +182,17 @@ export function Insights({ d }: { d: AdminView }) {
         <Pills<Grain> label="まとめ方" value={g} onPick={setGrain} items={[{ key: 'day', label: '日ごと' }, { key: 'week', label: '週ごと' }]} disabled={(k) => (k === 'week' && range === 7 ? '7日では週にまとめられません' : null)} />
       </div>
 
+      {today && (
+        <section className="card today-strip" aria-label={'今日（' + md(today.day) + '）の数'}>
+          <h2 className="h-card">今日<span className="t-sm t-sub" style={{ fontWeight: 400 }}>　{md(today.day)}・日本時間</span></h2>
+          <dl className="today-nums">
+            {([['来訪者', today.visitors, '人', yday?.visitors], ['新しく来た人', today.newUsers, '人', yday?.newUsers], ['アカウント登録', today.google, '人', yday?.google], ['達成', today.achievements, '件', yday?.achievements]] as const).map(([k, v, u, y]) => (
+              <div key={k}><dt className="t-sm t-sub">{k}</dt><dd><b className="today-num">{fmt(v)}</b>{u}{y !== undefined && <span className="t-xs t-sub">　きのう {fmt(y)}</span>}</dd></div>
+            ))}
+          </dl>
+        </section>
+      )}
+
       <div className="grid-kpi" role="group" aria-label="グラフにする数（押すと下のグラフが替わる）">
         {METRICS.map((m) => (
           <button key={m.key} type="button" aria-pressed={metric === m.key} className="card kpi kpi-pick" onClick={() => setMetric(m.key)}>
@@ -186,39 +215,47 @@ export function Insights({ d }: { d: AdminView }) {
             {showTable ? '表をしまう' : '表で見る'}
           </button>
         </div>
-        <LineChart labels={buckets.map((b) => md(b[0].day))} fulls={fulls} series={series} unit={M.unit} label={M.label} />
-        <p className="t-xs t-sub">{M.note}。「アカウント登録した人」は、いま Google でつないでいる人です。日付は日本時間で区切ります。マウスを乗せるか左右のキーで値が出ます。表は並べかえできます。</p>
-        {showTable && <SortTable rows={dayRows} cols={dayCols} initial={{ key: 'key', desc: true }} caption={M.label + 'の表'} rowKey={(r) => r.key} />}
+        <Pills<'stack' | 'pct'> label="見せ方" value={view} onPick={setView} items={[{ key: 'stack', label: '人数（積み上げ）' }, { key: 'pct', label: '割合（%）' }]} />
+        <LineChart labels={buckets.map((b) => md(b[0].day))} fulls={fulls} series={series} unit={M.unit} label={M.label} stack percent={view === 'pct'} />
+        <p className="t-xs t-sub">{M.note}。下の濃い帯が「アカウント登録した人」（いま Google でつないでいる人）、上の薄い帯が「登録していない人」で、いちばん上の線が合計です。{view === 'pct' ? '割合では、1日ごとの合計を100%にして、登録した人の割合の変化を見ます。' : '「割合（%）」にすると、登録した人の割合の変化が見やすくなります。'}日付は日本時間で区切ります。マウスを乗せるか左右のキーで値が出ます。</p>
+        {showTable && (
+          <div className="viz-table-wrap" tabIndex={0} role="region" aria-label={M.label + 'の表（横に動かせます）'}>
+            <table className="viz-table viz-table-t">
+              <caption className="sr-only">{M.label + 'の表。行が項目、列が' + (g === 'day' ? '日付' : '週')}</caption>
+              <thead><tr><th scope="col">{g === 'day' ? '日付' : '週'}</th>{dayRows.map((r) => <th key={r.key} scope="col" title={r.label}>{md(r.key)}{g === 'week' ? '〜' : ''}</th>)}</tr></thead>
+              <tbody>
+                {dayCols.filter((c) => c.key !== 'key').map((c) => (
+                  <tr key={c.key}><th scope="row">{c.label}</th>{dayRows.map((r) => <td key={r.key}>{c.get(r)}</td>)}</tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
-      <div className="grid-hero">
+      <div className="grid-hero hero-funnel">
         <section className="card stack g10 pad">
           <div className="spread" style={{ flexWrap: 'wrap', gap: 8 }}>
             <h2 className="h-card">参加者の内訳<span className="t-sm t-sub" style={{ fontWeight: 400 }}>　{periodName}に初めて来た{newTotal}人</span></h2>
-            <Pills<'ref' | 'age'> label="分け方" value={split} onPick={setSplit} items={[{ key: 'ref', label: '入口' }, { key: 'age', label: '年齢層' }]} />
+            {hasAge && <Pills<'ref' | 'age'> label="分け方" value={split} onPick={setSplit} items={[{ key: 'ref', label: '入口' }, { key: 'age', label: '年齢層' }]} />}
           </div>
-          {split === 'ref'
+          {split === 'ref' || !hasAge
             ? <PieChart parts={refParts} unit="人" />
             : <PieChart parts={hasAge ? ageParts : []} unit="人" empty="年齢層は収集していないため未設定です。" />}
-          <p className="t-xs t-sub">{split === 'ref' ? '入口は最初に開いたときの ?ref=（A〜D）です。' : hasAge ? '年齢層は見本です。' : '年齢層は収集していません。'}</p>
+          <p className="t-xs t-sub">{split === 'ref' || !hasAge ? '入口は最初に開いたときの ?ref=（A〜D）です。' : hasAge ? '年齢層は見本です。' : '年齢層は収集していません。'}</p>
         </section>
-        <section className="card stack g10 pad">
-          <h2 className="h-card">どこまで関わったか<span className="t-sm t-sub" style={{ fontWeight: 400 }}>　{periodName}に初めて来た{newTotal}人</span></h2>
-          <PieChart parts={depthParts} unit="人" />
-          <p className="t-xs t-sub">1人を一番深い関わり方で数えます。細い扇は、右の一覧で数と割合を見てください。</p>
-        </section>
-      </div>
 
       <section className="card stack g12 pad">
         <h2 className="h-card">どこまで進んだか<span className="t-sm t-sub" style={{ fontWeight: 400 }}>　入口{hasAge ? 'と年齢層' : ''}を選ぶと変わります</span></h2>
         <div className="stack g8">
-          <Checks label="入口" items={refItems} on={fRefs} setOn={setFRefs} />
-          {hasAge && <Checks label="年齢層" items={ageItems} on={fAges} setOn={setFAges} />}
+          <Checks label="入口" items={refItems} on={fRefs} setOn={setFRefs} keys={splitBy === 'ref'} />
+          {hasAge && <Checks label="年齢層" items={ageItems} on={fAges} setOn={setFAges} keys={splitBy === 'age'} />}
         </div>
         <p className="t-md funnel-sum">{sentence}</p>
-        <Funnel stages={stages} unit="人" />
-        <p className="t-xs t-sub">{periodName}に初めて来た人のうち、選んだ人だけを数えます。「すべて」以外は押したものを足していきます（例：Xとイベントのページを押すと、その2つから来た人）。</p>
+        <Funnel stages={stages} unit="人" parts={funnelParts} />
+        <p className="t-xs t-sub">{periodName}に初めて来た人のうち、選んだ人だけを数えます。「すべて」以外は押したものを足していきます（例：Xとイベントのページを押すと、その2つから来た人）。2つ以上選ぶと、棒が{splitBy === 'age' ? '年齢層' : '入口'}ごとの色に分かれます。色の部分を押すと、その人数と割合が出ます。</p>
       </section>
+      </div>
     </div>
   );
 }

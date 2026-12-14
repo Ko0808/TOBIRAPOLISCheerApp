@@ -60,16 +60,24 @@ export function KittenYard({ count, cap = 12, label, big = false }: { count: num
     };
     cats.forEach((c) => draw(c, L[c.on].h, { swing: 0 }));
 
-    /** 近くの別の段へ跳び移る（届く高さだけ） */
+    /** すぐ隣の段へだけ跳び移る（届く高さで、横にも近い段だけ。1回の跳びは短く） */
     function startLeap(c: Cat) {
       const here = L[c.on].h;
-      const cands = L.map((l, i) => ({ l, i })).filter(({ l, i }) => i !== c.on && Math.abs(l.h - here) <= (wide ? 80 : 55));
+      const maxDy = wide ? 80 : 55, maxDx = wide ? 44 : 30;
+      const cands = L.map((l, i) => ({ l, i })).filter(({ l, i }) => {
+        if (i === c.on || Math.abs(l.h - here) > maxDy) return false;
+        const [a, b] = span(i);
+        const near = Math.min(Math.max(c.x, a), Math.max(a, b));   // その段でいちばん近い位置
+        return Math.abs(near - c.x) <= maxDx;
+      });
       if (!cands.length) return false;
       const { i } = cands[Math.floor(Math.random() * cands.length)];
       const [a, b] = span(i);
-      const x1 = Math.min(Math.max(c.x + c.dir * rnd(16, 50), a), Math.max(a, b));
+      const want = c.x + (Math.random() < 0.5 ? -1 : 1) * rnd(8, maxDx);
+      const x1 = Math.min(Math.max(want, a), Math.max(a, b));
+      if (Math.abs(x1 - c.x) > maxDx) return false;
       c.dir = x1 >= c.x ? 1 : -1;
-      c.leap = { x0: c.x, y0: here, x1, y1: L[i].h, to: i, dur: 700 + Math.abs(x1 - c.x) * 2 };
+      c.leap = { x0: c.x, y0: here, x1, y1: L[i].h, to: i, dur: 650 + Math.abs(x1 - c.x) * 3 };
       c.mode = 'leap'; c.t = 0;
       return true;
     }

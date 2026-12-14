@@ -18,7 +18,7 @@ export interface AdminView {
   daily: DailyRow[];
   /** 1人ずつの記録（内訳と流れの図）。live のとき age は null（まだ集めていない） */
   people: PersonRow[];
-  participants: { id: string; name: string; google: boolean; ref: string; ach: number; pt: number | null; depth: string; title: string; want: string; x: string; last: string }[];
+  participants: { id: string; name: string; google: boolean; ref: string; ach: number; pt: number | null; depth: string; title: string; want: string; x: string; last: string; days: number | null }[];
 }
 
 const REF_LABEL: Record<string, string> = Object.fromEntries(mockAdmin.entries.map((e) => [e.ref, e.label]));
@@ -27,8 +27,11 @@ const SAMPLE = sample(DAILY_SPAN, { ...mockAdmin.summary, entries: mockAdmin.ent
 
 function mockView(): AdminView {
   const A = mockAdmin;
-  return { status: 'demo', live: false, summary: { ...A.summary }, entries: A.entries, depth: A.depth, participants: A.participants, daily: SAMPLE.daily, people: SAMPLE.people };
+  return { status: 'demo', live: false, summary: { ...A.summary }, entries: A.entries, depth: A.depth, participants: A.participants.map((p, i) => ({ ...p, days: demoDays(p.ach, i) })), daily: SAMPLE.daily, people: SAMPLE.people };
 }
+
+/** 見本の「来た日数」。達成が多い人ほど多く来た形にする（同じ人は毎回同じ数） */
+const demoDays = (ach: number, i: number) => (ach === 0 ? 1 + (i % 2) : Math.min(28, Math.round(ach * 0.6) + 1 + (i % 3)));
 
 function liveView(s: AdminStats, ps: Participant[], daily: DailyRow[]): AdminView {
   return {
@@ -47,7 +50,7 @@ function liveView(s: AdminStats, ps: Participant[], daily: DailyRow[]): AdminVie
     ],
     participants: ps.map((p) => ({
       id: p.id, name: p.name, google: p.google, ref: p.ref, ach: p.ach, pt: p.pt, depth: p.ach > 0 ? '達成あり' : '開いただけ',
-      title: '', want: '', x: '', last: p.last,
+      title: '', want: '', x: '', last: p.last, days: p.days,
     })),
   };
 }
