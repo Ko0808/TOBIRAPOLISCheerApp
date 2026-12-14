@@ -637,3 +637,8 @@ button.help-text { cursor: pointer; }
 }
 
 .person-genres { display: block; margin-top: 2px; }
+
+.submission-list { list-style: none; margin: 0; padding: 0; }
+.submission-row { display: flex; flex-direction: column; gap: 4px; padding: 12px 0; border-top: 1px solid var(--c-track); }
+.submission-row:first-child { border-top: 0; }
+.submission-url { word-break: break-all; color: var(--c-link, inherit); }

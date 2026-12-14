@@ -84,11 +84,22 @@ function CodeIssuer({ m }: { m: Mission }) {
   </div>;
 }
 
+type AddKind = 'code' | 'link' | 'url' | 'form';
+/** 管理画面から足せる確かめ方。手伝いの承認は1つだけあればよいので、ここからは足さない */
+const ADD_KINDS: { key: AddKind; label: string }[] = [
+  { key: 'code', label: '配るコード（イベント、配信、もくもく会など）' },
+  { key: 'link', label: 'リンクを開いたら記録（フォロー、登録など）' },
+  { key: 'url', label: 'URLを貼る（ハッシュタグ付きの投稿、作品など）' },
+  { key: 'form', label: 'ご意見箱（文を送ったら記録）' },
+];
+
 export function MissionsAdmin() {
   const { act, st } = useApp();
   const [title, setTitle] = useState('');
   const [cat, setCat] = useState<MissionCat>('join');
   const [pt, setPt] = useState('');
+  const [kind, setKind] = useState<AddKind>('code');
+  const [link, setLink] = useState('');
   const [desc, setDesc] = useState('');
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -119,7 +130,8 @@ export function MissionsAdmin() {
   });
   const sortOpt = MISSION_SORT_OPTIONS.find((option) => option.value === sort)!;
   const ptNum = Number(pt);
-  const ok = title.trim() !== '' && Number.isInteger(ptNum) && ptNum >= 1 && ptNum <= 100000;
+  const linkOk = kind !== 'link' || /^https:\/\/\S+$/.test(link.trim());
+  const ok = title.trim() !== '' && Number.isInteger(ptNum) && ptNum >= 1 && ptNum <= 100000 && linkOk;
   async function save(operation: string, fields: Record<string, unknown>, done: () => void) {
     if (busy) return;
     setBusy(true);
@@ -136,8 +148,8 @@ export function MissionsAdmin() {
   }
   const add = () => {
     if (!ok) return;
-    void save('admin_add_mission', { p_title: title, p_category: cat, p_points: ptNum, p_description: desc }, () => {
-      setTitle(''); setPt(''); setDesc(''); setOpen(false);
+    void save('admin_add_mission', { p_title: title, p_category: cat, p_points: ptNum, p_description: desc, p_kind: kind, p_link: kind === 'link' ? link.trim() : null }, () => {
+      setTitle(''); setPt(''); setDesc(''); setLink(''); setKind('code'); setOpen(false);
     });
   };
   return (
@@ -154,6 +166,13 @@ export function MissionsAdmin() {
             <select className="select" value={cat} onChange={(e) => setCat(e.target.value as MissionCat)}>
               {CATS.map((c) => <option key={c} value={c}>{CAT_LABELS[c]}</option>)}
             </select></label>
+          <label className="stack g4"><span className="label">確かめ方</span>
+            <select className="select" value={kind} onChange={(e) => setKind(e.target.value as AddKind)}>
+              {ADD_KINDS.map((k) => <option key={k.key} value={k.key}>{k.label}</option>)}
+            </select></label>
+          {kind === 'link' && <label className="stack g4 span-all"><span className="label">開く先のリンク</span>
+            <input className="input" type="url" value={link} maxLength={500} placeholder="https://x.com/..." aria-invalid={!linkOk} onChange={(e) => setLink(e.target.value)} />
+            {!linkOk && link.trim() !== '' && <span className="t-xs ev-time-err" role="alert">https:// で始まるリンクにしてください</span>}</label>}
           <label className="stack g4"><span className="label">{POINT_NAME}</span>
             <input className="input" type="text" inputMode="numeric" value={pt} onChange={(e) => setPt(e.target.value)} onBlur={() => setPt(half(pt).replace(/[^0-9]/g, ''))} aria-invalid={!(ptNum > 0)} /></label>
           <label className="stack g4 span-all"><span className="label">説明（任意）</span>
@@ -188,7 +207,7 @@ export function MissionsAdmin() {
           <div key={m.id} className="row g10 admin-mission-row" style={{ minHeight: 'var(--tap-lg)', flexWrap: 'wrap' }}>
             <span className="grow stack g2" style={{ minWidth: 200 }}>
               <span className="t-md t-bold">{m.title}</span>
-              <span className="t-xs t-sub">{CAT_LABELS[m.cat]}　{m.kind === 'code' ? '+' + fmt(m.pt) + '　' : ''}{m.how}</span>
+              <span className="t-xs t-sub">{CAT_LABELS[m.cat]}　{m.kind !== 'approve' ? '+' + fmt(m.pt) + '　' : ''}{m.how}{m.kind === 'link' && m.link ? '　' + m.link : ''}</span>
             </span>
             {m.kind === 'code' && <CodeIssuer m={m} />}
             {confirmId === m.id ? (
@@ -197,7 +216,7 @@ export function MissionsAdmin() {
                 <button type="button" className="btn btn-outline" style={{ padding: '0 14px' }} onClick={() => setConfirmId(null)}>やめる</button>
               </span>
             ) : (
-              m.kind === 'code' && <MissionActions title={m.title} onRemove={() => setConfirmId(m.id)} />
+              m.kind !== 'approve' && <MissionActions title={m.title} onRemove={() => setConfirmId(m.id)} />
             )}
           </div>
         ))}

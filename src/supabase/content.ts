@@ -32,14 +32,14 @@ export async function readCatalog(): Promise<Mission[]> {
   const { data, error } = await client().rpc('mission_catalog');
   if (error) throw error;
   return data.map((row: {
-    id: string; category: MissionCat; kind: 'code' | 'approve'; title: string; pt: number; description: string;
-    instructions: string; archived_at: string | null; published_at: string;
+    id: string; category: MissionCat; kind: Mission['kind']; title: string; pt: number; description: string;
+    instructions: string; archived_at: string | null; published_at: string; link?: string | null;
   }) => {
     const published = Date.parse(row.published_at);
     return {
       id: row.id, title: row.title, cat: row.category, kind: row.kind, pt: row.pt,
       desc: row.description, how: row.instructions, archived: row.archived_at !== null,
-      publishedAt: Number.isFinite(published) ? published : null,
+      publishedAt: Number.isFinite(published) ? published : null, link: row.link ?? null,
     };
   });
 }

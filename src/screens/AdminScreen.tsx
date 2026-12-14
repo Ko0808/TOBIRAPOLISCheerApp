@@ -1,3 +1,4 @@
+import { AdminSubmissions } from '../components/AdminSubmissions';
 import { CAT_LABELS } from '../logic/constants';
 import { useState, type ComponentType } from 'react';
 import { useApp } from '../state/AppContext';
@@ -14,9 +15,9 @@ import { AdminHelp } from '../components/AdminHelp';
 
 type PSort = 'ach' | 'days' | 'last' | 'name';
 /** 2日以上開いた人を「リピートしている人」とする */
-/** 達成したジャンルを「参加する 2　作る・手伝う 1」の形にする。並びは関わりが深くなる順 */
+/** 達成したジャンルを「参加する 2 作る・手伝う 1」（間は全角の空白）の形にする。並びは関わりが深くなる順 */
 const genreText = (cats: Record<string, number>) => (['start', 'join', 'voice', 'make', 'buy', 'daily'] as const)
-  .filter((c) => (cats[c] || 0) > 0).map((c) => CAT_LABELS[c] + ' ' + cats[c]).join('　');
+  .filter((c) => (cats[c] || 0) > 0).map((c) => CAT_LABELS[c] + ' ' + cats[c]).join('\u3000');
 const isRepeat = (p: { days: number | null }) => (p.days ?? 0) >= 2;
 
 /** 「12/9」のような日付を、並べかえ用の数にする */
@@ -105,7 +106,7 @@ function People({ d }: { d: AdminView }) {
   );
 }
 
-const PANES: Record<AdminTab, ComponentType<{ d: AdminView }>> = { overview: Insights, people: People, missions: MissionsAdmin, events: EventsAdmin, thanks: AdminHelp, codes: Codes };
+const PANES: Record<AdminTab, ComponentType<{ d: AdminView }>> = { overview: Insights, people: People, missions: MissionsAdmin, events: EventsAdmin, thanks: AdminHelp, posts: AdminSubmissions, codes: Codes };
 
 export function AdminScreen() {
   const { st, act } = useApp();
@@ -128,6 +129,7 @@ export function AdminScreen() {
           { key: 'missions', label: 'ミッション' },
           { key: 'events', label: 'イベント' },
           { key: 'thanks', label: 'お礼の承認' },
+          { key: 'posts', label: '投稿とご意見' },
           { key: 'codes', label: 'コードとお知らせ' },
         ]}
       />

@@ -1,7 +1,8 @@
 // アプリ全体で使う型。React に依存しないので、ほかの枠組みに移すときもそのまま使える。
 
 export type MissionCat = 'daily' | 'start' | 'join' | 'voice' | 'make' | 'buy';
-export type MissionKind = 'code' | 'approve';
+/** code: 配られたコード、approve: 手伝いの承認、link: リンクを開いたら記録、url: 投稿や作品のURLを貼る、form: ご意見箱 */
+export type MissionKind = 'code' | 'approve' | 'link' | 'url' | 'form';
 
 export interface Mission {
   id: string;
@@ -13,10 +14,12 @@ export interface Mission {
   desc: string;
   archived: boolean;
   publishedAt: number | null;
+  /** link のときに開く先（公式アカウントなど） */
+  link?: string | null;
 }
 
 export interface MissionView extends Mission {
-  flow: 'code' | 'help';
+  flow: 'code' | 'help' | 'link' | 'url' | 'form';
   catLabel: string;
   ptShow: string;
   progText: string;
@@ -27,6 +30,7 @@ export interface MissionView extends Mission {
   isNewShown: boolean;
   showChallenge: boolean;
   challengeLabel: string;
+  /** チャレンジ中で、報告の欄（コード、URL、ご意見、リンクを開くボタン）を出すとき */
   needCode: boolean;
   statusText: string;
   statusTone: 'ok' | 'point' | 'sub';
@@ -38,7 +42,7 @@ export type View =
   | 'account' | 'settings' | 'notices' | 'admin' | 'rewards' | 'login';
 
 export type NavKey = 'home' | 'missions' | 'events' | 'ranking' | 'mypage' | 'admin';
-export type AdminTab = 'overview' | 'people' | 'missions' | 'events' | 'thanks' | 'codes';
+export type AdminTab = 'overview' | 'people' | 'missions' | 'events' | 'thanks' | 'posts' | 'codes';
 export type PeopleFilter = 'all' | 'google' | 'anon' | 'repeat';
 export type Filter = 'all' | MissionCat;
 export type SortKey = 'recommend' | 'pt' | 'popular' | 'new';

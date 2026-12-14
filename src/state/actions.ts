@@ -85,10 +85,12 @@ export function createActions(get: Get, set: Set, isWide: () => boolean, backend
 
   async function submitCode(id: string) {
     const { accountId, logged, code, codePending } = get();
-    if (!backend || !accountId || !logged || codePending || !code.trim() || !view(id)?.needCode) return;
+    const flow = view(id)?.flow;
+    if (!backend || !accountId || !logged || codePending || !view(id)?.needCode) return;
+    if (flow !== 'link' && !code.trim()) return;   // リンクを開くときだけ、入力が無くてよい
     set({ codePending: true, codeError: '' });
     try {
-      const result = await backend.claimCode(accountId, id, code);
+      const result = flow === 'code' ? await backend.claimCode(accountId, id, code) : await backend.claimMission(id, flow === 'link' ? '' : code);
       const st = get();
       if (st.accountId !== accountId || !st.logged) return;
       // 初回取得中や別端末での達成後は、この1件だけでは称号の判定に必要な履歴が揃わない。
@@ -116,7 +118,12 @@ export function createActions(get: Get, set: Set, isWide: () => boolean, backend
           ? 'コードの入力回数が上限に達しました。時間をおいて再度お試しください。'
           : reason === 'invalid_event_code'
           ? 'コードが正しいか、有効期限内かを確認してください。'
-          : 'ポイントの付与を確認できませんでした。同じコードをもう一度送信できます。' });
+          : reason === 'invalid_url'
+          ? 'https:// で始まるURLを、500字以内で貼ってください。'
+          : reason === 'invalid_text'
+          ? 'ご意見は1〜1000字で書いてください。'
+          : flow === 'code' ? 'ポイントの付与を確認できませんでした。同じコードをもう一度送信できます。'
+          : 'ポイントの付与を確認できませんでした。もう一度お試しください。' });
       }
     } finally {
       if (get().accountId === accountId) set({ codePending: false });
@@ -144,7 +151,7 @@ export function createActions(get: Get, set: Set, isWide: () => boolean, backend
       set({ view: 'login', after: st.view === 'detail' ? 'missions' : st.view, pendingId: id, drawer: false });
       return;
     }
-    if (mission.flow === 'code') set({ stage: { ...st.stage, [id]: 'started' } });
+    if (mission.flow !== 'help') set({ stage: { ...st.stage, [id]: 'started' } });
     openMission(id);
   }
 
